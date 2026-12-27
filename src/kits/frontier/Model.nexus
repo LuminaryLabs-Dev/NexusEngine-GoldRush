@@ -1,0 +1,6 @@
+{
+  "id":"GoldRush.Model","version":"1","inputs":{"recipe":"object"},
+  "steps":[{"id":"shape","use":"rush.shape","bind":{"recipe":"input.recipe"}},
+    {"id":"finish","use":"rush.finish","bind":{"parts":"shape.parts","recipe":"input.recipe"}}],
+  "outputs":{"model":"finish.model"}
+}

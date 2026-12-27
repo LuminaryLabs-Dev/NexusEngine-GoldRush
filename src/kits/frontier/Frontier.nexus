@@ -1,0 +1,13 @@
+{
+  "id":"GoldRush.Frontier","version":"1",
+  "inputs":{"seed":"number"},
+  "steps":[
+    {"id":"town","use":"rush.roster","bind":{"seed":"input.seed","families":{"value":["Saloon","Assay Office","Sheriff","Mercantile","Stable","Station","Hotel","Bank","Livery","Undertaker","Smithy","Gunsmith","Post Office","Grocery","Cabin","Trading Post"]},"count":{"value":6}}},
+    {"id":"works","use":"rush.roster","bind":{"seed":"input.seed","families":{"value":["derrick","trestle","water tower","headframe","mill","bridge","portal","gantry","wind pump","telegraph","coach","ore cart","wagon","locomotive","boxcar","tender"]},"count":{"value":6}}},
+    {"id":"camp","use":"rush.roster","bind":{"seed":"input.seed","families":{"value":["barrel","keg","crate","chest","trunk","lantern","fence","hitch","bench","table","sign","ladder","trough","sack","tent","campfire","wheel","barricade","pump","supply rack"]},"count":{"value":8}}},
+    {"id":"wild","use":"rush.roster","bind":{"seed":"input.seed","families":{"value":["saguaro","prickly pear","yucca","sage","grass","pine","cottonwood","deadwood","juniper","boulder","shale","mesa","spire","gold","gravel","sandstone"]},"count":{"value":10}}},
+    {"id":"cast","use":"rush.roster","bind":{"seed":"input.seed","families":{"value":["ranger","bandit","revolver","carbine","pick","satchel"]},"count":{"value":6}}},
+    {"id":"valley","use":"rush.layout","bind":{"seed":"input.seed","groups":{"value":["town","works","camp","wild"]}}}
+  ],
+  "outputs":{"town":"town.models","works":"works.models","camp":"camp.models","wild":"wild.models","cast":"cast.models","valley":"valley.world"}
+}
