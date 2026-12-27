@@ -2,6 +2,8 @@
 
 Status: active
 
+Gold is the central player decision. Deliver a playable surface and underground gold rush, a legible assay and theft economy, higher fidelity, adaptive quality and measured multiplayer. Track all eight goals and three reviews each in the active spine and audit.
+
 Mercy Crossing supersedes the old runtime and branch directions below. Ship and review the Nexus Engine 0.0.7 factory game on main. Use the active project spine and docs/mercy-crossing.md for limits and evidence. The original client and its import gates remain as migration references.
 
 ## Prior prototype objective

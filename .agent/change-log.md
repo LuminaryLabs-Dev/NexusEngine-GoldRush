@@ -172,3 +172,7 @@ Opened the Gold Rush production spine on the authorized main branch. Verified th
 ## 2026-12-27 · Browser route and online authority
 
 Mercy Crossing now owns the browser entry. See docs/mercy-crossing.md for geometry, controls, local multiplayer tests and deployment boundaries.
+
+## 2026-12-27 · Gold and underground expansion
+
+Opened the gold expansion against 26e831a3. Keep the train and starter route playable while integrating the underground network and ledger. Measure actual client behavior independently of scripted match load.
