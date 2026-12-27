@@ -4,6 +4,8 @@
 
 Use the entry in .agent/gold-rush-spine-v0.0.1.jsonl. The active browser game uses Nexus Engine 0.0.7 commit ca2a2584b3d173b245a11101ecf7abd0c8fd968b and the factories in src/kits/frontier. The runtime kit owns gameplay. Three.js presents its state. Static builds use PeerJS. The optional Node host runs authoritative rooms over WebSockets. Pushes to main use the existing Pages deployment. Keep the old code and source-intake gates for reference.
 
+All surface and mine actions run through the same authority. Keep the zone, cart destination, gold weight, fine metal, refining credit and ownership of dropped cargo synchronized. A town placer pays 12 for one strike. The refined Mother Lode route pays 45. Gold saved in one browser stays local. Use docs/gold-district.md for current review evidence and test boundaries.
+
 ## Prior NexusRealtime decisions and import history
 
 ## Architecture Decisions

@@ -1,8 +1,10 @@
 # Gold Rush · Mercy Crossing
 
-[Play on GitHub Pages](https://luminarylabs-dev.github.io/NexusEngine-GoldRush/) · [Production review](docs/mercy-crossing.md)
+[Play on GitHub Pages](https://luminarylabs-dev.github.io/NexusEngine-GoldRush/) · [Gold expansion and evidence](docs/gold-district.md)
 
-Catch the train, mine a claim and reach a wagon before the four-minute lockdown. Each strike raises the stakes. Heavy bags slow you down and attract outlaws. Bank what you have or head out to the other four settlements for richer claims.
+Catch the train and race for five strikes of pure gold in each town. Each ounce slows you down and draws outlaws. Bank the first 12 gold or take a cart deep into one of twelve mines. Find a hidden seam, outrun its collapse, then decide if a stop at the furnace is worth risking the whole bag. The wagons leave after four minutes.
+
+Gold carried in the field is at risk. A rival can take your bag and bank the proceeds. The assay office pays for the fine gold in the bag plus the refining bonus. The ledger records your balance, career earnings, best haul and twelve most recent runs. Spending on a pick, carbine or larger bag leaves your career rank intact.
 
 ## Controls
 
@@ -10,7 +12,8 @@ Catch the train, mine a claim and reach a wagon before the four-minute lockdown.
 | --- | --- | --- |
 | Walk | WASD, Shift to sprint | Drag on the left |
 | Look | Click for mouse capture, drag or use arrow keys | Drag on the right |
-| Board, mine, loot or bank | Hold E | Hold Use |
+| Board, mine, loot, ride, refine or bank | Hold E | Hold Use |
+| Mark a mine or prospect underground | Q | Pan |
 | Fire | Left click or Space | Fire |
 | Aim and reload | Right click to aim, R to reload | Automatic targeting tolerance, R to reload |
 | Pause | Escape or pause button | Pause button |
@@ -26,11 +29,13 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-Open the printed address under `/NexusEngine-GoldRush/`. Choose Play and Depart solo. Walk forward and hold E at the first carriage. In the field, the closest vein is 11 metres straight ahead. Walk back and right to the covered wagon after your first strike.
+Open the printed address under `/NexusEngine-GoldRush/`. Choose Stake a claim and Depart solo. Walk forward and hold E at the first carriage. In the field, the closest vein is 11 metres straight ahead. Walk back and right to the covered wagon after your first strike.
+
+For a deeper run, keep walking past the first claim. Enter Mother Lode, ride the rail, walk to the end and mine the 95% seam. Retreat immediately to the platform and take the return cart. Look for the furnace beside the rails about 17 metres from the entrance. Refine, walk back to the boarded gate and leave. The wagon pays 45 gold for the first refined load.
 
 ### Multiplayer
 
-The static site uses PeerJS. Choose Host and share the displayed room code, or choose Quick match for the public Express room. When all riders have joined, the conductor starts the train. Everyone must board. Actual peer connectivity depends on WebRTC support and network conditions.
+The static site uses PeerJS. Choose Host and share the displayed room code, or choose Quick match for the public Express room. When all riders have joined, the conductor starts the train. Everyone must board. Actual peer connectivity depends on WebRTC support and network conditions. In the latest public browser check the host registered, but the guest timed out. For tested local multiplayer, run the server below.
 
 The optional Node server runs the same simulation and serves the built client over HTTP with same-origin WebSockets. This is the tested path for larger rooms. It binds to loopback by default. It is separate from GitHub Pages.
 
@@ -45,7 +50,7 @@ Open [the local railway](http://127.0.0.1:8091/NexusEngine-GoldRush/). The serve
 
 The active entry is `src/frontier/main.js`. Nexus Engine's 0.0.7 branch is pinned at `ca2a2584b3d173b245a11101ecf7abd0c8fd968b`. Upstream still labels the package 0.0.5. The build verifies the locked commit. The match kit runs on the Nexus scheduler. Frontier.nexus and Model.nexus instantiate the roster, landscape and mesh parts. Three.js handles WebGL presentation and batching.
 
-The catalog contains 548 geometry variants across 74 families. Some differ in dimensions. The full and reduced meshes, repaints and repeated instances are counted separately from the variant total. The art direction is stylized. Original score by OpenAI Sound, with game effects generated through Web Audio. Rye and Oswald are supplied by Fontsource under the SIL Open Font License.
+The catalog contains 548 geometry variants across 74 families. The district factory also generates 3,812 distinct environmental detail clusters across 256 pages for seed 1879. The tailor builds six rangers and six outlaws with shared articulated geometry per outfit. Some differ in dimensions. The full and reduced meshes, repaints and repeated instances are counted separately from the variant total. The art direction is stylized. Original score by OpenAI Sound, with game effects generated through Web Audio. Rye and Oswald are supplied by Fontsource under the SIL Open Font License.
 
 ## Reproduce checks
 
@@ -59,9 +64,13 @@ In another terminal, use the printed preview address for the route check. Run th
 
 ```sh
 npm run proof:public -- --url http://127.0.0.1:4173/NexusEngine-GoldRush/
-node tools/validation/railway-browsers.mjs
+npm run proof:public -- --url http://127.0.0.1:4173/NexusEngine-GoldRush/ --mine --review
+node tools/validation/railway-browsers.mjs --heist
+node tools/validation/railway-replay.mjs
 node tools/validation/railway-browsers.mjs --quick --leave-yard
 node tools/validation/railway-load.mjs 100
+node tools/validation/railway-load.mjs 100 --scramble
+node tools/validation/railway-load.mjs 100 --heist
 ```
 
 The public route uses player controls. Its screenshots and sanitized report go under ignored output/route. Existing NexusRealtime, ProtoKit and legacy import checks remain available as migration evidence.

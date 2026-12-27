@@ -176,3 +176,7 @@ Mercy Crossing now owns the browser entry. See docs/mercy-crossing.md for geomet
 ## 2026-12-27 · Gold and underground expansion
 
 Opened the gold expansion against 26e831a3. Keep the train and starter route playable while integrating the underground network and ledger. Measure actual client behavior independently of scripted match load.
+
+## 2026-12-27 · Gold district qualification
+
+Delivered a gold-first title, ledger, 12 connected mines with working rails, prospecting, cave-ins, refining and theft. Added streamed detail pages, rigged riders, materials, adaptive quality and an immediate lobby acknowledgment. The [review record](../docs/gold-district.md) distinguishes the published starter run, complete mine route, local WebRTC and server load. Existing deployment automation stays intact.

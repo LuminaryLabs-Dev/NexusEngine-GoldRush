@@ -2,6 +2,8 @@
 
 27 December 2026 · [Current game](../README.md) · [Project spine](../.agent/gold-rush-spine-v0.0.1.jsonl)
 
+This review describes the original Mercy Crossing cutover. See the [gold expansion](gold-district.md) for the current runtime and playtests.
+
 ## Scope and acceptance
 
 The browser entry opens a stylized frontier extraction game. The first claim is intentionally close to the train and the first wagon. Continuing after the first strike increases the reward and gives outlaws time to catch the rider. Additional settlements spread players across the map. Each run lasts at most four minutes in the field.
