@@ -1,4 +1,4 @@
-import { defineRuntimeKit } from "nexusengine";
+import { defineRuntimeKit } from "nexusengine/runtime-kit";
 import { clamp, towns } from "./valley.js";
 import { random } from "./models.js";
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
