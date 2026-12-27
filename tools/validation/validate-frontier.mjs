@@ -15,7 +15,7 @@ const engine = createFrontier(),
   doc = (name) => read("src/kits/frontier/" + name + ".nexus");
 const source = doc("Frontier"),
   model = doc("Model");
-const { models, valley } = await buildFrontier(engine, source, model);
+const { models, valley, riders } = await buildFrontier(engine, source, model);
 const shapes = new Set(),
   families = new Set();
 let parts = 0,
@@ -281,4 +281,50 @@ for (const mine of valley.shafts) {
 }
 console.log(
   "All 12 entry, rail, discovery, collapse damage, assay, return and cashout fixtures passed",
+);
+
+import { rider } from "../../src/frontier/riders.js";
+assert.equal(riders.length, 12);
+const counts = [];
+for (const role of riders) {
+  assert(models.has(role.id));
+  const actor = rider(role);
+  let tris = 0;
+  actor.group.traverse((o) => {
+    if (!o.geometry) return;
+    const g = o.geometry;
+    for (const attr of Object.values(g.attributes))
+      assert(attr.array.every(Number.isFinite), role.id);
+    tris += (g.index?.count ?? g.attributes.position.count) / 3;
+  });
+  assert(tris >= 18000);
+  counts.push(tris);
+  let blink = 1;
+  for (let i = 0; i < 260; i++) {
+    actor.animate(
+      {
+        hp: 38,
+        move: i < 160 ? 1 : 0,
+        gold: i % 80,
+        cart: i > 220 ? -5 : 0,
+        focus: "mine",
+        progress: (i % 60) / 60,
+      },
+      i === 120 ? 0.18 : 1 / 60,
+      i / 60,
+    );
+    actor.group.updateMatrixWorld(true);
+    actor.group.traverse((o) =>
+      assert(o.matrixWorld.elements.every(Number.isFinite)),
+    );
+    blink = Math.min(blink, actor.group.getObjectByName("eyes").scale.y);
+  }
+  assert(blink < 0.2);
+}
+console.log(
+  "Animated rider assemblies",
+  riders.length,
+  Math.min(...counts),
+  Math.max(...counts),
+  "triangles",
 );

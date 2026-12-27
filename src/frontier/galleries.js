@@ -1,3 +1,5 @@
+import { ground } from "../kits/frontier/valley.js";
+import { lightColumn } from "./light.js";
 import * as T from "three";
 import { meshData, surface } from "./geometry.js";
 import { random } from "../kits/frontier/models.js";
@@ -13,6 +15,68 @@ export function surfaceDetail(scene, pack) {
   const { valley } = pack,
     resident = new Map(),
     mat = surface();
+  for (const m of valley.shafts) {
+    const furnace = builder();
+    const { x, z } = m.gate,
+      y = ground(x, z - 1.55),
+      r = random(m.seed);
+    for (let k of [-1, 1]) {
+      furnace.add(0x93816a, x + k * 0.59, y + 0.085, z, 0.1, 0.11, 4.5);
+      for (let i = 0; i < 10; i++)
+        furnace.add(
+          [0x865339, 0x533931, 0x61443a][i % 3],
+          x + k * (2.05 + 0.9 * r()),
+          y + r() * 2.55,
+          z - 2.37 - r() * 0.88,
+          1.34 + r() * 1.73,
+          2.35 + r() * 2.24,
+          2.8 + r(),
+          r() * 0.5,
+          r(),
+          0.16 * k,
+          "stone",
+        );
+      if (k === 1)
+        for (let j = 0; j < 5; j++) {
+          furnace.add(0x67402a, x, y + 0.016, z + j * 0.41, 1.87, 0.105, 0.21);
+        }
+    }
+    for (let i = -3; i <= 3; i++)
+      furnace.add(
+        0x664232,
+        x + i * 0.92,
+        y + 4.4 + r() * 0.36,
+        z - 2.91,
+        2 + r(),
+        2.08 + r() * 1.6,
+        3 + r(),
+        r() * 0.3,
+        r(),
+        r() * 0.18,
+        "stone",
+      );
+    const sign = document.createElement("canvas");
+    sign.width = 768;
+    sign.height = 112;
+    const c = sign.getContext("2d");
+    c.fillStyle = "#2f2115";
+    c.fillRect(0, 0, 768, 112);
+    c.strokeStyle = "#cfab59";
+    c.lineWidth = 4;
+    c.strokeRect(8, 8, 752, 96);
+    c.font = "61px Rye";
+    c.textAlign = "center";
+    c.fillStyle = "#ffdc7b";
+    c.fillText(m.name.toUpperCase(), 384, 77, 690);
+    const map = new T.CanvasTexture(sign);
+    map.colorSpace = T.SRGBColorSpace;
+    const signboard = new T.Mesh(
+      new T.PlaneGeometry(4.3, 0.63),
+      new T.MeshBasicMaterial({ map }),
+    );
+    signboard.position.set(x, y + 3.44, z - 0.14);
+    scene.add(signboard, furnace.mesh());
+  }
   const furnace = builder();
   for (const s of valley.stations)
     if (s.kind === "refine") kiln(furnace.add, s.x, s.z);
@@ -112,7 +176,7 @@ function bedrock(shaft, lamps) {
         const edge = !i || !j || i === N || j === H;
         let u = (i / N) * 6 - 3,
           v = j / H,
-          span = edge ? 3 : 3 - r() * 0.27 - 0.15 * Math.sin(v * 8 + u * 0.5);
+          span = edge ? 3 : 3 - r() * 0.46 - 0.24 * Math.sin(v * 8 + u * 0.5);
         let X = x + (isWall ? nx * span + nz * u : u),
           Z = z + (isWall ? nz * span - nx * u : v * 6 - 3);
         let Y = isWall
@@ -164,7 +228,7 @@ function bedrock(shaft, lamps) {
   g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   g.setIndex(indices);
   g.computeVertexNormals();
-  const mat = surface();
+  const mat = surface("rock");
   mat.side = T.DoubleSide;
   return new T.Mesh(g, mat);
 }
@@ -177,10 +241,69 @@ export function galleries(pack, batch, glow) {
   const lamp = new T.PointLight(0xffcd82, 26, 16, 1.66),
     distant = new T.PointLight(0xff9e43, 26, 14, 1.6);
   scene.add(lamp, distant);
-  const cart = batch.object("ore cart-1");
-  cart.rotation.y = Math.PI / 2;
-  cart.scale.setScalar(0.81);
-  scene.add(cart);
+  // Open passenger tub with a bench. A single instanced batch carries all visible riders.
+  const tub = builder(),
+    chassis = 0x453635,
+    lip = 0xa6793f;
+  tub.add(chassis, 0, 0.52, 0, 1.29, 0.14, 1.65);
+  tub.add(0x714324, 0, 1.28, 0, 1.16, 0.11, 0.45);
+  for (const sign of [-1, 1]) {
+    tub.add(chassis, 0.616 * sign, 1, 0, 0.1, 0.91, 1.62);
+    tub.add(lip, 0.616 * sign, 1.47, 0, 0.14, 0.073, 1.72);
+    tub.add(chassis, 0, 1, 0.77 * sign, 1.21, 0.91, 0.102);
+    tub.add(lip, 0, 1.47, 0.77 * sign, 1.34, 0.073, 0.13);
+    for (const z of [-0.49, 0.49]) {
+      tub.add(
+        0x231c1a,
+        0.59 * sign,
+        0.27,
+        z,
+        0.54,
+        0.132,
+        0.54,
+        0,
+        0,
+        Math.PI / 2,
+        "round",
+      );
+      tub.add(
+        lip,
+        0.667 * sign,
+        0.27,
+        z,
+        0.18,
+        0.051,
+        0.18,
+        0,
+        0,
+        Math.PI / 2,
+        "round",
+      );
+      tub.add(0x79583d, 0.677 * sign, 1, z, 0.043, 0.92, 0.086);
+      for (const h of [0.66, 1.34])
+        tub.add(
+          lip,
+          0.702 * sign,
+          h,
+          z,
+          0.053,
+          0.039,
+          0.053,
+          0,
+          0,
+          Math.PI / 2,
+          "round",
+        );
+    }
+  }
+  const cars = new T.InstancedMesh(meshData(tub.parts), surface(), 102);
+  cars.frustumCulled = false;
+  scene.add(cars);
+  const location = new T.Matrix4();
+  function car(z) {
+    cars.setMatrixAt(cars.count++, location.makeTranslation(0, 0.22, z));
+  }
+
   const rubble = builder(),
     rand = random(702);
   for (let j = 0; j < 35; j++)
@@ -283,6 +406,11 @@ export function galleries(pack, batch, glow) {
         add(gold, lx, 2.53, lz, 0.22, 0.34, 0.22, 0, 0, 0, "round");
         for (let t of [-1, 1])
           add(iron, lx, 2.53 + t * 0.19, lz, 0.3, 0.06, 0.3);
+        if (cell.j % 3 === 0) {
+          const ray = lightColumn(1.15, 4.3, 0xff983f, 0.32, side * -0.36);
+          ray.position.set(lx * 0.98 - side * 0.55, 1.36, lz);
+          own(ray);
+        }
         const halo = new T.Sprite(glow);
         halo.position.set(lx, 2.53, lz);
         halo.scale.setScalar(2.5);
@@ -309,7 +437,7 @@ export function galleries(pack, batch, glow) {
   function update(p, s, time) {
     load(valley.shafts[p.zone - 1]);
     lamp.position.set(p.x + 0.22, 2.14, p.z + 0.24);
-    lamp.intensity = 25 + Math.sin(time * 19) * 0.66;
+    lamp.intensity = 13 + Math.sin(time * 19) * 0.66;
     let d = Infinity;
     for (const l of lamps) {
       const t = (l.x - p.x) ** 2 + (l.z - p.z) ** 2;
@@ -319,15 +447,19 @@ export function galleries(pack, batch, glow) {
       }
     }
     const shaft = valley.shafts[p.zone - 1];
-    cart.position.set(
-      0,
-      0.22,
-      p.cart
-        ? p.z
-        : Math.abs(p.z + 5) < Math.abs(p.z - shaft.stations[2].z)
-          ? -5
-          : shaft.stations[2].z,
+    cars.count = 0;
+    const riders = s.players.filter(
+      (other) => other.zone === p.zone && other.cart && !other.done,
     );
+    for (const other of riders) car(other.z);
+    for (const station of shaft.stations) {
+      if (
+        station.kind === "cart" &&
+        !riders.some((r) => Math.abs(station.z - r.z) < 2)
+      )
+        car(station.z);
+    }
+    cars.instanceMatrix.needsUpdate = true;
     const f = s.falls.find((f) => f.zone === p.zone);
     rocks.visible = !!f;
     if (f) {

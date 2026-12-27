@@ -1,8 +1,10 @@
+import { rider } from "./riders.js";
+import { daylight } from "./light.js";
 import { galleries, surfaceDetail } from "./galleries.js";
 import { same, inside } from "../kits/frontier/district.js";
 import { weathering } from "./weathering.js";
 import * as T from "three";
-import { landscape, heavens } from "./geometry.js";
+import { landscape, heavens, meshData } from "./geometry.js";
 import { scenery } from "./batch.js";
 import { ground, clamp } from "../kits/frontier/valley.js";
 import { distance } from "../kits/frontier/match.js";
@@ -24,7 +26,8 @@ export function frontierView(canvas, pack) {
   const software =
     dbg &&
     /swiftshader|llvmpipe/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL));
-  const sky = heavens(scene);
+  const sky = heavens(scene),
+    sunbeams = daylight(scene);
   scene.fog = new T.FogExp2(0xf2af7d, 0.0066);
   scene.add(new T.HemisphereLight(0xffedd6, 0xc08562, 1.73));
   const sun = new T.DirectionalLight(0xffdfab, 3.2);
@@ -134,67 +137,119 @@ export function frontierView(canvas, pack) {
       });
     }
   }
-  const legGeo = new T.CylinderGeometry(0.143, 0.104, 0.78, 8),
-    bootGeo = new T.CapsuleGeometry(0.111, 0.179, 3, 8);
-  const pants = new T.MeshStandardMaterial({ color: 0x26383b }),
-    boots = new T.MeshStandardMaterial({ color: 0x39221c });
-  function actor(p, bot, i) {
-    const group = new T.Group(),
-      body = batch.object((bot ? "bandit-" : "ranger-") + (i % 6));
-    group.add(body);
-    const legs = [];
-    group.add(stamp(1.65, 1.24));
-    for (let side of [-1, 1]) {
-      let leg = new T.Group();
-      leg.position.set(side * 0.14, 0.85, 0);
-      const shin = new T.Mesh(legGeo, pants),
-        boot = new T.Mesh(bootGeo, boots);
-      shin.castShadow = true;
-      shin.position.y = -0.38;
-      boot.position.set(0, -0.74, 0.061);
-      boot.rotation.x = Math.PI / 2;
-      leg.add(shin, boot);
-      group.add(leg);
-      legs.push(leg);
+  const portrait = rider(pack.riders[0]);
+  const mount = new T.Group();
+  scene.add(mount);
+  mount.add(portrait.group);
+  const keyLight = new T.PointLight(0xffdfb4, 1.04, 2.6, 1.55);
+  keyLight.position.set(-0.43, 0.17, -0.3);
+  mount.add(keyLight);
+  const preview = { hp: 100, move: 0, gold: 0 };
+  // Keep the distant roster at one draw per uniform, including boots and legs.
+  const distant = new Map(),
+    pose = new T.Object3D();
+  function crowd(role, p, y, angle, time) {
+    let line = distant.get(role.id);
+    if (!line) {
+      const parts = [...models.get(role.id).lod];
+      for (const side of [-1, 1]) {
+        const x = side * 0.115;
+        parts.push(
+          ["round", 0x243237, x, 0.51, 0, 0.18, 0.83, 0.19, 0, 0, 0],
+          ["round", 0x42261a, x, 0.19, 0, 0.188, 0.33, 0.2, 0, 0, 0],
+          ["box", 0x382418, x, 0.066, 0.042, 0.186, 0.132, 0.3, 0, 0, 0],
+        );
+      }
+      line = new T.InstancedMesh(
+        meshData(parts, true),
+        batch.object(role.id, true).material,
+        128,
+      );
+      line.frustumCulled = false;
+      line.count = 0;
+      live.add(line);
+      distant.set(role.id, line);
     }
-    let bag = batch.object("satchel-0");
-    bag.position.set(-0.16, 0.94, -0.29);
-    bag.scale.setScalar(0.7);
-    group.add(bag);
-    let tool = batch.object("pick-1");
-    tool.position.set(0.33, 0.81, 0.34);
-    tool.scale.setScalar(0.69);
-    group.add(tool);
-    if (p.gear === "carbine") {
-      let gun = batch.object("carbine-0");
-      gun.position.set(0.19, 1.15, 0.74);
-      group.add(gun);
-    }
-    live.add(group);
-    actors.set(p.id, { group, body, legs, bag, tool });
-    return actors.get(p.id);
-  }
-  function resize(quality) {
-    if (software && quality === "auto") quality = "low";
-    detail = quality === "low" ? 0 : quality === "high" ? 2 : 1;
-    renderer.setPixelRatio(
-      Math.min(
-        devicePixelRatio,
-        quality === "low" ? 0.66 : quality === "high" ? 1.65 : 1.12,
-      ),
+    pose.position.set(
+      p.x,
+      y + (p.move ? Math.abs(Math.sin(time * 13)) * 0.042 : 0),
+      p.z,
     );
+    pose.rotation.set(0, angle, p.move ? 0.04 * Math.sin(time * 13) : 0);
+    pose.updateMatrix();
+    line.setMatrixAt(line.count++, pose.matrix);
+  }
+  function actor(p, role) {
+    const a = rider(role);
+    a.group.add(stamp(1.5, 1.05));
+    live.add(a.group);
+    actors.set(p.id, a);
+    return a;
+  }
+  let mode = "auto",
+    scale = 1,
+    fast = 0,
+    slow = 0,
+    previousFrame = 0,
+    totalTime = 0,
+    samples = 0,
+    fps = 0;
+  function updateResolution() {
+    renderer.setPixelRatio(scale);
     renderer.setSize(innerWidth, innerHeight, false);
+    renderer.shadowMap.enabled = detail > 0;
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.shadowMap.enabled = quality !== "low";
+  }
+  function resize(quality) {
+    mode = quality;
+    const low = quality === "low" || (software && quality === "auto");
+    detail = low ? 0 : quality === "high" ? 2 : 1;
+    scale = Math.min(
+      devicePixelRatio,
+      low ? (software ? 0.59 : 0.79) : quality === "high" ? 1.7 : 1.18,
+    );
+    updateResolution();
+  }
+  function tune(menu) {
+    const now = performance.now();
+    if (!menu && previousFrame && !document.hidden) {
+      totalTime += now - previousFrame;
+      samples++;
+      if (samples >= 45) {
+        fps = (1000 * samples) / totalTime;
+        totalTime = 0;
+        samples = 0;
+        if (mode === "auto") {
+          slow = fps < 51 ? slow + 1 : 0;
+          fast = fps > 58 ? fast + 1 : 0;
+          const before = scale,
+            budget = detail;
+          if (slow >= 2) {
+            if (detail > 0 && scale <= 0.92) detail--;
+            else scale = Math.max(software ? 0.5 : 0.68, scale - 0.12);
+            slow = 0;
+          } else if (fast >= 5 && !software) {
+            const max = Math.min(devicePixelRatio, 1.3);
+            if (scale >= max - 0.01) detail = 1;
+            scale = Math.min(max, scale + 0.06);
+            fast = 0;
+          }
+          if (before !== scale || detail !== budget) updateResolution();
+        }
+      }
+    }
+    previousFrame = menu ? 0 : now;
   }
   resize("auto");
   let elapsed = 0,
     frame = 0,
     lastMenu = -1;
-  function render(dt, s, me, yaw, pitch, target, aim, menu) {
+  function render(dt, s, me, yaw, pitch, target, aim, menu, title) {
+    tune(menu);
     elapsed += dt;
-    if (menu && frame > 1 && elapsed - lastMenu < 0.18) return;
+    if (menu && frame > 1 && elapsed - lastMenu < (software ? 0.125 : 0.033))
+      return;
     lastMenu = elapsed;
     frame++;
     let storm =
@@ -216,7 +271,10 @@ export function frontierView(canvas, pack) {
       for (const a of sparks) live.remove(a.m);
       sparks.length = 0;
     }
-    if (!zone) wind(elapsed);
+    if (!zone) {
+      wind(elapsed);
+      sunbeams(elapsed, storm, detail);
+    }
     train.visible = !inField;
     train.position.set(-7, 0.18, ride ? s.time * s.time * 4 : 0);
     // Retire meshes when the roster changes. Replaying can reuse a rider ID
@@ -229,29 +287,45 @@ export function frontierView(canvas, pack) {
         actors.delete(id);
       } else a.group.visible = false;
     }
+    for (const line of distant.values()) line.count = 0;
+    let fineActors = 1;
     for (let [i, p] of roster.entries()) {
       if (menu || ride || !same(me, p) || p.done || distance(me, p) > 85)
         continue;
-      const a = actors.get(p.id) || actor(p, i >= s.players.length, i);
+      const role = pack.riders[(i >= s.players.length ? 6 : 0) + (i % 6)];
+      let a = actors.get(p.id);
+      const near =
+        p === me ||
+        (distance(me, p) < (detail ? 15 : 8) + (a?.wasNear ? 2 : 0) &&
+          fineActors < (detail ? 8 : 3));
+      const angle = Math.PI - (p === me ? yaw : p.yaw),
+        y = height(p.x, p.z) + (p.cart ? 0.56 : 0);
+      if (!near) {
+        if (a) a.wasNear = false;
+        crowd(role, p, y, angle, elapsed);
+        continue;
+      }
+      if (p !== me) fineActors++;
+      a ??= actor(p, role);
+      a.wasNear = true;
       a.group.visible = true;
-      a.group.position.set(p.x, height(p.x, p.z) + (p.cart ? 0.56 : 0), p.z);
-      a.group.rotation.y = Math.PI - (p === me ? yaw : p.yaw);
-      const step = Math.sin(elapsed * 13) * p.move;
-      a.body.rotation.z = step * 0.045;
-      a.legs[0].rotation.x = 0.55 * step;
-      a.legs[1].rotation.x = -0.55 * step;
-      a.body.position.y = Math.abs(step) * 0.055;
-      a.body.rotation.x =
-        (p.cool > 0.28 && i < s.players.length ? -0.055 : 0) +
-        (p.progress ? 0.14 * Math.sin(p.progress * 3.14) : 0);
-      a.bag.visible = p.gold > 0;
-      a.tool.visible = !!(p.progress && p.focus?.startsWith("mine"));
-      a.tool.rotation.x = 0.27 + Math.sin(p.progress * 6) * 0.88;
+      a.group.position.set(p.x, y, p.z);
+      a.group.rotation.y = angle;
+      a.animate(p, dt, elapsed, p === me && aim);
+    }
+    for (const line of distant.values()) {
+      line.visible = !!line.count;
+      if (line.visible) line.instanceMatrix.needsUpdate = true;
     }
     for (let m of deposits.values()) m.visible = false;
     if (inField) {
       for (const [i, v] of [...s.ore, ...s.drops].entries()) {
-        if (!same(me, v) || v.hidden || v.left === 0 || distance(me, v) > 100)
+        if (
+          !same(me, v) ||
+          v.hidden ||
+          v.left === 0 ||
+          distance(me, v) > (detail ? 90 : 56)
+        )
           continue;
         const id =
           v.kind === "mine"
@@ -330,12 +404,26 @@ export function frontierView(canvas, pack) {
     let fov = aim ? 42 : menu ? 51 : 63;
     camera.fov += (fov - camera.fov) * Math.min(1, dt * 13);
     camera.updateProjectionMatrix();
+    mount.visible = title && camera.aspect >= 0.86;
+    if (mount.visible) {
+      mount.position.copy(camera.position);
+      mount.quaternion.copy(camera.quaternion);
+      const range = 1.25;
+      portrait.group.position.set(
+        Math.min(0.91, camera.aspect * 0.286),
+        -1.494,
+        -range,
+      );
+      portrait.group.rotation.y = -0.51;
+      portrait.animate(preview, dt, elapsed, false, true);
+      keyLight.position.x = portrait.group.position.x - 0.48;
+    }
     sky.position.copy(camera.position);
     dust.position.copy(camera.position);
     dust.position.x += Math.sin(elapsed * 0.3) * 6;
     const x = Math.round(camera.position.x / 3) * 3,
       z = Math.round(camera.position.z / 3) * 3;
-    sun.position.set(x + 38, 51, z - 53);
+    sun.position.set(x + 26, 43, z - 64);
     sun.target.position.set(x, 0, z);
     for (let i = sparks.length - 1; i >= 0; i--) {
       let a = sparks[i];
@@ -348,7 +436,7 @@ export function frontierView(canvas, pack) {
         sparks.splice(i, 1);
       }
     }
-    if (!zone) batch.update(camera);
+    if (!zone) batch.update(camera, detail);
     pages = details(camera.position, detail, !zone);
     renderer.render(screen, camera);
   }
@@ -358,6 +446,9 @@ export function frontierView(canvas, pack) {
     fx,
     stats: () => ({
       frame,
+      fps: Math.round(fps * 10) / 10,
+      scale,
+      software,
       pages,
       zone: currentZone,
       detail,

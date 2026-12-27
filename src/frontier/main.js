@@ -572,7 +572,7 @@ function frame(now) {
   }
   if (lastPhase !== state.phase) {
     lastPhase = state.phase;
-    keys = {};
+    if (state.phase !== "yard") keys = {};
     fire = false;
     aim = false;
     if (state.phase === "yard" || state.phase === "run") {
@@ -674,6 +674,7 @@ function frame(now) {
     target,
     aim,
     state.phase === "lobby" || screen === "results",
+    screen === "start",
   );
   requestAnimationFrame(frame);
 }

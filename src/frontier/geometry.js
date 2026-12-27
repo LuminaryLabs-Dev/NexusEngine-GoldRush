@@ -1,3 +1,4 @@
+import { patina } from "./light.js";
 import * as T from "three";
 import { random } from "../kits/frontier/models.js";
 import { ground, towns } from "../kits/frontier/valley.js";
@@ -10,7 +11,7 @@ const base = {
   beam: new T.BoxGeometry(),
   round: new T.CylinderGeometry(0.5, 0.5, 1, 12),
   cone: new T.ConeGeometry(0.5, 1, 7),
-  stone: new T.DodecahedronGeometry(0.5),
+  stone: new T.IcosahedronGeometry(0.5, 1),
 };
 const up = new T.Vector3(0, 1, 0);
 export function meshData(parts, low = false) {
@@ -65,31 +66,14 @@ export function meshData(parts, low = false) {
   g.computeBoundingSphere();
   return g;
 }
-export function surface() {
-  const mat = new T.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.89,
-  });
-  mat.onBeforeCompile = (shader) => {
-    shader.vertexShader =
-      "varying vec3 vGrain;\n" +
-      shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        "#include <begin_vertex>\nvGrain=position;",
-      );
-    shader.fragmentShader =
-      "varying vec3 vGrain;\n" +
-      shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-   vec3 g=vGrain;
-   float vein=sin(g.y*57.+sin((g.x+g.z)*2.6)*1.4+sin(g.y*21.+g.x)*2.);
-   float grit=fract(sin(dot(floor(g*78.),vec3(43.5,17.9,26.1)))*921.33);
-   diffuseColor.rgb*=.97+.06*vein+.12*(grit-.5);
-   `,
-      );
-  };
-  return mat;
+export function surface(kind = "wood") {
+  return patina(
+    new T.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: kind === "rock" ? 0.68 : 0.84,
+    }),
+    kind,
+  );
 }
 export function landscape(scene) {
   const rand = random(741),
@@ -106,7 +90,7 @@ export function landscape(scene) {
       Math.abs(x + 7) < 2.7;
     let y = ground(x, z);
     p.setY(i, y - 0.045);
-    c.setHex(road ? 0xc78954 : 0xb67447).multiplyScalar(
+    c.setHex(road ? 0xb5845d : 0xa5603f).multiplyScalar(
       0.85 +
         rand() * 0.13 +
         Math.sin(x * 0.2 + Math.cos(z * 0.11) * 3) * 0.085 +
@@ -139,6 +123,7 @@ export function landscape(scene) {
       bumpScale: 0.08,
     }),
   );
+  patina(land.material, "ground");
   land.receiveShadow = true;
   scene.add(land);
   // Layered sedimentary ridges stay visible past the playable region.

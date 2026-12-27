@@ -82,15 +82,25 @@ export function scenery(scene, models, valley) {
   let prev = new T.Vector3(1e5, 0, 0),
     dir = new T.Vector3(),
     prior = dir.clone();
-  function update(camera) {
+  let oldDetail = -1;
+  function update(camera, detail = 1) {
     camera.getWorldDirection(dir);
-    if (camera.position.distanceToSquared(prev) < 3 && prior.dot(dir) > 0.996)
+    if (
+      oldDetail === detail &&
+      camera.position.distanceToSquared(prev) < 3 &&
+      prior.dot(dir) > 0.996
+    )
       return;
+    oldDetail = detail;
     prev.copy(camera.position);
     prior.copy(dir);
     for (let m of labels)
       m.visible = m.position.distanceToSquared(prev) < 70 ** 2;
-    for (const { list, near, far, max } of items) {
+    for (const { list, near, far, max: limit } of items) {
+      const max =
+        limit === 450
+          ? limit
+          : limit * (detail === 0 ? 0.64 : detail === 2 ? 1.22 : 1);
       near.count = far.count = 0;
       for (const p of list) {
         let dx = p.x - prev.x,
@@ -98,7 +108,8 @@ export function scenery(scene, models, valley) {
           d = dx * dx + dz * dz;
         if (d > max * max || dx * dir.x + dz * dir.z < -(max === 450 ? 50 : 12))
           continue;
-        const mesh = d < 36 * 36 ? near : far;
+        const mesh =
+          d < (detail === 0 ? 21 : detail === 2 ? 53 : 36) ** 2 ? near : far;
         mesh.setMatrixAt(mesh.count++, p.matrix);
       }
       for (let mesh of [near, far]) {
