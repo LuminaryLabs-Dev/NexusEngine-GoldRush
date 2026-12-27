@@ -56,3 +56,52 @@ console.log({
   lod,
   placements: valley.props.length,
 });
+
+import { mountMatch } from "../../src/kits/frontier/match.js";
+const game = mountMatch(engine, valley);
+function advance(ticks, action) {
+  for (let i = 0; i < ticks; i++) {
+    action?.(i);
+    engine.tick(1 / 30);
+  }
+}
+for (const count of [1, 2, 12, 50, 100]) {
+  const match = game.reset(40 + count),
+    s = match.state;
+  for (let i = 0; i < count; i++) assert(match.add("p" + i));
+  if (count === 100) assert(!match.add("overflow"));
+  assert(match.start());
+  assert(!match.add("late"));
+  const players = s.players;
+  advance(240, () => {
+    if (s.phase !== "yard") return;
+    for (let p of players)
+      match.input(p.id, {
+        yaw: Math.atan2(-5.6 - p.x, p.z),
+        z: 1,
+        sprint: true,
+        use: true,
+      });
+  });
+  assert.equal(s.phase, "run");
+  assert(players.every((p) => !match.blocked(p.x, p.z)));
+  const self = players[0];
+  advance(96, () => match.input("p0", { z: self.z > -9.8 ? 1 : 0, use: true }));
+  assert(self.gold > 0);
+  const bank = valley.banks[0];
+  advance(165, () =>
+    match.input("p0", {
+      yaw: Math.atan2(bank.x - self.x, self.z - bank.z),
+      z: Math.hypot(bank.x - self.x, bank.z - self.z) > 2 ? 1 : 0,
+      use: true,
+    }),
+  );
+  assert.equal(self.done, "Extracted");
+  const cash = self.cash;
+  advance(61, () => match.input("p0", { use: true }));
+  assert.equal(self.cash, cash);
+  for (let p of players.slice(1)) match.remove(p.id);
+  advance(2);
+  assert.equal(s.phase, "results");
+  console.log("simulation", count, "players", cash, "banked");
+}
