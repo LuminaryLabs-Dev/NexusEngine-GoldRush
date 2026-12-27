@@ -166,3 +166,57 @@ advance(1);
 assert.equal(test.state.phase, "results");
 assert.equal(test.state.players[0].done, "Stranded");
 console.log("combat, reloading, lockdown and interaction clearances passed");
+
+import {
+  patchParts,
+  inside,
+  directions,
+} from "../../src/kits/frontier/district.js";
+const patches = valley.pages.flatMap((p) => p.items);
+const variants = new Set(
+  patches.map((item) =>
+    JSON.stringify(
+      patchParts(item).map(([type, color, ...rest]) => [
+        type,
+        ...rest.map((v) => Math.round(v * 1000)),
+      ]),
+    ),
+  ),
+);
+assert.equal(variants.size, patches.length);
+assert(variants.size > 2000);
+let cells = 0;
+for (const mine of valley.shafts) {
+  const reached = new Set(),
+    queue = [[0, 0]];
+  while (queue.length) {
+    const [i, j] = queue.shift(),
+      id = i + "," + j;
+    if (reached.has(id)) continue;
+    reached.add(id);
+    const c = mine.cells.find((v) => v.i === i && v.j === j);
+    assert(c);
+    directions.forEach(([x, z], k) => {
+      if (!c.walls[k]) {
+        queue.push([i + x, j + z]);
+        assert(inside(mine, 6 * i + 3 * x, 6 * j + 3 * z));
+      } else assert(!inside(mine, 6 * i + 3 * x, 6 * j + 3 * z));
+    });
+  }
+  assert.equal(reached.size, mine.cells.length);
+  cells += reached.size;
+  for (const p of [...mine.stations, ...mine.seams])
+    assert(inside(mine, p.x, p.z));
+  assert(!test.blocked(mine.gate.x, mine.gate.z), mine.name);
+}
+console.log(
+  "district",
+  valley.shafts.length,
+  "mines",
+  cells,
+  "connected sections",
+  variants.size,
+  "unique patch recipes",
+  valley.pages.length,
+  "pages",
+);

@@ -122,7 +122,12 @@ export function layout({ seed }) {
   }
   for (let [j, [x, z]] of mines.entries()) {
     veins.push({ x, z, value: 12 + (j % 4) * 7 });
-    if (!j) continue;
+    if (!j) {
+      put("portal", 0, 0, -21, 0, 1, [5, 2]);
+      put("headframe", 2, 4.8, -23);
+      put("ore cart", 2, -3.65, -18.6, 0.12, 1, [2, 1.4]);
+      continue;
+    }
     for (let k of [-1, 1])
       veins.push({ x: x + 3.4 * k, z: z + k * 2, value: 21 + j });
     put("portal", j % 6, x, z - 6, 0, 1, [5, 2]);
