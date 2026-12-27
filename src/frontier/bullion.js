@@ -42,13 +42,15 @@ export function book(p) {
         "<tr><td>#" +
         (p.runs - i) +
         "</td><td>" +
-        e.outcome +
+        (["Extracted", "Stranded", "Lost"].includes(e.outcome)
+          ? e.outcome
+          : "Lost") +
         "</td><td>" +
-        e.stolen +
+        Number(e.stolen) +
         "</td><td>+" +
-        e.refined +
+        Number(e.refined) +
         "</td><td>" +
-        e.cash +
+        Number(e.cash) +
         "</td></tr>",
     )
     .join("");
@@ -60,9 +62,10 @@ export function book(p) {
     fortune(p) +
     "<p>" +
     p.escaped +
-    " escapes in " +
+    (p.escaped === 1 ? " escape in " : " escapes in ") +
     p.runs +
-    " runs &nbsp; · &nbsp; Record " +
+    (p.runs === 1 ? " run" : " runs") +
+    " &nbsp; · &nbsp; Record " +
     p.best +
     " gold</p>" +
     (records

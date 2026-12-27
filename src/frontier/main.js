@@ -539,7 +539,7 @@ function hud(now, p, t) {
   el("hurt").style.opacity = now < flash ? ".85" : "0";
   radar(p, t);
 }
-function frame(now) {
+function advance(now) {
   const dt = Math.min(0.18, Math.max(0, (now - last) / 1000));
   last = now;
   const c = controls(dt);
@@ -558,6 +558,11 @@ function frame(now) {
     }
   }
   net.sync(now, c);
+  return dt;
+}
+function frame() {
+  const now = performance.now(),
+    dt = advance(now);
   const p = me();
   if (lastZone !== p.zone) {
     lastZone = p.zone;
@@ -596,7 +601,7 @@ function frame(now) {
       : net.code
         ? "Start train"
         : "Depart solo";
-    el("riders").textContent = net.code
+    const rosterText = net.code
       ? state.players.length +
         " aboard · " +
         state.players
@@ -604,6 +609,8 @@ function frame(now) {
           .map((p) => p.name)
           .join(", ")
       : "";
+    if (el("riders").textContent !== rosterText)
+      el("riders").textContent = rosterText;
     for (let u of app.querySelectorAll(
       "input,select,[data-action=host],[data-action=join],[data-action=express],[data-action=buy]",
     ))
@@ -688,6 +695,20 @@ async function boot() {
   window.onresize = () => view.resize(profile.quality);
   audio.mute(profile.mute);
   title();
+  // Keep an online conductor ticking when the browser suspends animation.
+  // Hidden solo sessions stay paused. The same clock prevents double ticks.
+  setInterval(() => {
+    if (
+      document.hidden &&
+      net.code &&
+      !net.busy &&
+      !net.remote &&
+      !net.guest &&
+      state.phase !== "lobby" &&
+      state.phase !== "results"
+    )
+      advance(performance.now());
+  }, 50);
   window.GoldRushHost = {
     getState: () =>
       structuredClone({

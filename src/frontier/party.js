@@ -60,6 +60,7 @@ export function party({ onState, onStatus, onLost, getMatch }) {
     code = "";
     connecting = false;
     connections.clear();
+    lastSend = 0;
     previous = null;
     old?.destroy();
   }
@@ -82,7 +83,11 @@ export function party({ onState, onStatus, onLost, getMatch }) {
     onStatus("Connecting to the railway…");
     deadline = setTimeout(() => {
       if (peer === p)
-        fail("No answer from the station. Try solo or reconnect.");
+        fail(
+          server
+            ? "Direct connection timed out. Try another network or a dedicated train."
+            : "No answer from the station. Try solo or reconnect.",
+        );
     }, 30000);
     p.on("error", (e) => {
       if (peer !== p) return;
@@ -162,6 +167,7 @@ export function party({ onState, onStatus, onLost, getMatch }) {
         if (connections.get(c.peer) === c) {
           connections.delete(c.peer);
           getMatch().remove(c.peer);
+          if (getMatch().state.phase === "lobby") announce();
         }
       };
       c.on("close", drop);
@@ -177,6 +183,9 @@ export function party({ onState, onStatus, onLost, getMatch }) {
             return;
           }
           connections.set(c.peer, c);
+          // A tab in the background may never get an animation frame. Send
+          // admission and the current roster on the channel event itself.
+          announce();
           onStatus(
             "Room " +
               code +
@@ -195,6 +204,21 @@ export function party({ onState, onStatus, onLost, getMatch }) {
       });
     });
   }
+  function announce() {
+    if (!connections.size) return;
+    const { next } = encode(getMatch().state);
+    previous = next;
+    for (const c of connections.values()) {
+      if (
+        c.open &&
+        c.bufferSize < 2 &&
+        (c.dataChannel?.bufferedAmount ?? 0) < 128000
+      ) {
+        c.send({ state: next });
+        synced.add(c);
+      } else synced.delete(c);
+    }
+  }
   // Fast match claims a public train, or joins its existing lobby.
   function find(profile) {
     open("", profile, false, true);
@@ -207,7 +231,7 @@ export function party({ onState, onStatus, onLost, getMatch }) {
       if (server?.open && server.bufferSize < 3) server.send({ input });
       return;
     }
-    if (!connections.size) return;
+    if (!connections.size || getMatch().state.phase === "lobby") return;
     const { next, patch } = encode(getMatch().state, previous);
     previous = next;
     const full = { state: next };

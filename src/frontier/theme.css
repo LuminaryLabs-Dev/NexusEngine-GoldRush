@@ -95,6 +95,8 @@ button.primary:focus-visible {
       transparent
     ),
     linear-gradient(0deg, #170e0c9e, transparent 35%);
+}
+.title {
   animation: appear 0.38s ease-out;
 }
 @keyframes appear {

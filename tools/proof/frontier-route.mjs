@@ -28,9 +28,15 @@ const report = { steps: [], errors: [] };
 await mkdir("output/route", { recursive: true });
 const page = await browser.newPage({ viewport: { width: 920, height: 580 } });
 page.setDefaultTimeout(90000);
-page.on("pageerror", (e) => report.errors.push(e.message));
+page.on("pageerror", (e) => {
+  console.error("Page", e.message);
+  report.errors.push(e.message);
+});
 page.on("console", (m) => {
-  if (m.type() === "error") report.errors.push(m.text().slice(0, 250));
+  if (m.type() === "error") {
+    console.error(m.text().slice(0, 1500));
+    report.errors.push(m.text().slice(0, 250));
+  }
 });
 const state = () => page.evaluate(() => window.GoldRushHost.getState());
 const phase = (p) =>
@@ -52,13 +58,18 @@ async function snap(name) {
       ),
   );
   const file = "output/route/" + name + ".jpg";
-  await page.screenshot({ path: file, quality: 88 });
+  await page.screenshot({ path: file, quality: 88, animations: "disabled" });
   const s = await state();
   report.steps.push({
     name,
     screen: s.screen,
     frames: s.graphics.frame,
     calls: s.graphics.calls,
+    fps: s.graphics.fps,
+    software: s.graphics.software,
+    scale: s.graphics.scale,
+    pages: s.graphics.pages,
+    detail: s.graphics.detail,
     triangles: s.graphics.triangles,
     gold: s.localPlayer.gold,
     cash: s.localPlayer.cash,
@@ -152,6 +163,32 @@ try {
   await page.reload();
   await phase("start");
   assert.equal((await state()).bank, result.bank);
+  assert.equal(
+    result.localPlayer.cash,
+    process.argv.includes("--mine") ? 45 : 12,
+  );
+  if (process.argv.includes("--review")) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await click("ledger");
+    await phase("ledger");
+    assert.equal(
+      await page.locator("tbody tr:first-child td:last-child").textContent(),
+      String(result.bank),
+    );
+    await snap("05-ledger");
+    await click("home");
+    await click("play-title");
+    await page.selectOption("#gear", "pick");
+    if (result.bank >= 35) {
+      await click("buy");
+      await page.reload();
+      await phase("start");
+      await click("play-title");
+      assert.equal((await state()).bank, result.bank - 35);
+      assert.equal((await state()).earned, result.bank);
+      assert.equal(await page.locator("#gear").inputValue(), "pick");
+    } else assert(await page.locator("[data-action=buy]").isDisabled());
+  }
   assert.deepEqual(report.errors, []);
   report.status = "passed";
 } finally {
