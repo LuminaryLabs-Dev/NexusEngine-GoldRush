@@ -12,20 +12,27 @@ export function frontierView(canvas, pack) {
   const { models, valley } = pack;
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(57, 1, 0.095, 850);
+  // Four-sample MSAA has a disproportionate cost on rasterizers without a GPU.
+  // Inspect a disposable context before committing the canvas attributes.
+  const probe = document
+    .createElement("canvas")
+    .getContext("webgl2", { powerPreference: "high-performance" });
+  const debug = probe?.getExtension("WEBGL_debug_renderer_info");
+  const software =
+    !!debug &&
+    /swiftshader|llvmpipe/i.test(
+      probe.getParameter(debug.UNMASKED_RENDERER_WEBGL),
+    );
+  probe?.getExtension("WEBGL_lose_context")?.loseContext();
   const renderer = new T.WebGLRenderer({
     canvas,
-    antialias: true,
+    antialias: !software,
     powerPreference: "high-performance",
   });
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
-  const gl = renderer.getContext(),
-    dbg = gl.getExtension("WEBGL_debug_renderer_info");
-  const software =
-    dbg &&
-    /swiftshader|llvmpipe/i.test(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL));
   const sky = heavens(scene),
     sunbeams = daylight(scene);
   scene.fog = new T.FogExp2(0xf2af7d, 0.0066);
@@ -45,7 +52,7 @@ export function frontierView(canvas, pack) {
   });
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun, sun.target);
-  landscape(scene);
+  const groundView = landscape(scene);
   const batch = scenery(scene, models, valley),
     actors = new Map(),
     deposits = new Map();
@@ -194,7 +201,9 @@ export function frontierView(canvas, pack) {
     totalTime = 0,
     samples = 0,
     fps = 0;
+  let frozenBackdrop = false;
   function updateResolution() {
+    frozenBackdrop = false;
     renderer.setPixelRatio(scale);
     renderer.setSize(innerWidth, innerHeight, false);
     renderer.shadowMap.enabled = detail > 0;
@@ -203,6 +212,7 @@ export function frontierView(canvas, pack) {
   }
   function resize(quality) {
     mode = quality;
+    previousFrame = totalTime = samples = fast = slow = fps = 0;
     const low = quality === "low" || (software && quality === "auto");
     detail = low ? 0 : quality === "high" ? 2 : 1;
     scale = Math.min(
@@ -213,7 +223,11 @@ export function frontierView(canvas, pack) {
   }
   function tune(menu) {
     const now = performance.now();
-    if (!menu && previousFrame && !document.hidden) {
+    if (menu || document.hidden) {
+      previousFrame = totalTime = samples = fast = slow = 0;
+      return;
+    }
+    if (previousFrame) {
       totalTime += now - previousFrame;
       samples++;
       if (samples >= 45) {
@@ -239,7 +253,7 @@ export function frontierView(canvas, pack) {
         }
       }
     }
-    previousFrame = menu ? 0 : now;
+    previousFrame = now;
   }
   resize("auto");
   let elapsed = 0,
@@ -248,8 +262,18 @@ export function frontierView(canvas, pack) {
   function render(dt, s, me, yaw, pitch, target, aim, menu, title) {
     tune(menu);
     elapsed += dt;
-    if (menu && frame > 1 && elapsed - lastMenu < (software ? 0.125 : 0.033))
+    // A software renderer can leave the backdrop under a static panel intact.
+    // This keeps lobby and signaling responsive even on a saturated CPU.
+    const freeze = software && menu && !title;
+    if (freeze && frozenBackdrop) return;
+    if (
+      menu &&
+      frame > 1 &&
+      frozenBackdrop === freeze &&
+      elapsed - lastMenu < (software ? 0.18 : 0.033)
+    )
       return;
+    frozenBackdrop = freeze;
     lastMenu = elapsed;
     frame++;
     let storm =
@@ -436,7 +460,10 @@ export function frontierView(canvas, pack) {
         sparks.splice(i, 1);
       }
     }
-    if (!zone) batch.update(camera, detail);
+    if (!zone) {
+      groundView(camera);
+      batch.update(camera, detail);
+    }
     pages = details(camera.position, detail, !zone);
     renderer.render(screen, camera);
   }

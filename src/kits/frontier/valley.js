@@ -137,6 +137,9 @@ export function layout({ seed }) {
     put("crate", j % 8, x + 4, z - 0.9, 0.2, 1, [1, 1]);
     put("ladder", j % 8, x + 5, z - 4);
   }
+  // All five arrival groups get a five-strike placer claim on their main street.
+  for (const [x, z] of towns.slice(1))
+    veins.push({ x, z: z - 11, value: 12, placer: true });
   for (let k = 0; k < 10; k++) {
     let t = k * 2.4,
       x = sin(t) * 148,

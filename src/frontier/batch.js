@@ -82,16 +82,28 @@ export function scenery(scene, models, valley) {
   let prev = new T.Vector3(1e5, 0, 0),
     dir = new T.Vector3(),
     prior = dir.clone();
+  const frustum = new T.Frustum(),
+    vp = new T.Matrix4(),
+    sphere = new T.Sphere();
+  let oldAspect = 0,
+    oldFov = 0;
   let oldDetail = -1;
   function update(camera, detail = 1) {
     camera.getWorldDirection(dir);
     if (
       oldDetail === detail &&
+      oldAspect === camera.aspect &&
+      Math.abs(camera.fov - oldFov) < 2 &&
       camera.position.distanceToSquared(prev) < 3 &&
       prior.dot(dir) > 0.996
     )
       return;
     oldDetail = detail;
+    oldAspect = camera.aspect;
+    oldFov = camera.fov;
+    frustum.setFromProjectionMatrix(
+      vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
     prev.copy(camera.position);
     prior.copy(dir);
     for (let m of labels)
@@ -108,6 +120,13 @@ export function scenery(scene, models, valley) {
           d = dx * dx + dz * dz;
         if (d > max * max || dx * dir.x + dz * dir.z < -(max === 450 ? 50 : 12))
           continue;
+        if (limit !== 450) {
+          const shape = near.geometry.boundingSphere;
+          sphere.center.copy(shape.center).applyMatrix4(p.matrix);
+          // Padding covers motion between coarse updates and adjacent shadow casters.
+          sphere.radius = shape.radius * p.s + 6 + 0.115 * Math.sqrt(d);
+          if (!frustum.intersectsSphere(sphere)) continue;
+        }
         const mesh =
           d < (detail === 0 ? 21 : detail === 2 ? 53 : 36) ** 2 ? near : far;
         mesh.setMatrixAt(mesh.count++, p.matrix);

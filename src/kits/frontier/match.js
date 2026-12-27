@@ -164,7 +164,7 @@ export function makeMatch(valley, seed = 1) {
       ...v,
       kind: "mine",
       zone: 0,
-      grade: i ? 64 + Math.floor(rand() * 27) : 100,
+      grade: i && !v.placer ? 64 + Math.floor(rand() * 27) : 100,
       left: 5,
     }));
     for (const shaft of valley.shafts)
@@ -185,6 +185,7 @@ export function makeMatch(valley, seed = 1) {
     }
     for (let i = 2; i < valley.veins.length; i += 4) {
       const v = valley.veins[i];
+      if (v.placer) continue;
       spawn(v.x - 8, v.z - 7);
     }
   }

@@ -38,7 +38,7 @@ export function party({ onState, onStatus, onLost, getMatch }) {
     connections = new Map();
   let previous;
   const synced = new WeakSet();
-  const prefix = "goldrush-rail-v9-";
+  const prefix = "goldrush-rail-v10-";
   const local =
     location.hostname === "127.0.0.1" &&
     new URLSearchParams(location.search).has("relay");
@@ -83,9 +83,25 @@ export function party({ onState, onStatus, onLost, getMatch }) {
     deadline = setTimeout(() => {
       if (peer === p)
         fail("No answer from the station. Try solo or reconnect.");
-    }, 14000);
+    }, 30000);
     p.on("error", (e) => {
       if (peer !== p) return;
+      // Once established, the data channel can carry a match without signaling.
+      // Only the channel or ICE watcher should retire a connected player.
+      if (
+        !connecting &&
+        (connections.size || server?.open) &&
+        [
+          "network",
+          "socket-error",
+          "socket-closed",
+          "disconnected",
+          "peer-unavailable",
+        ].includes(e.type)
+      ) {
+        onStatus("Station offline · Current riders are still connected");
+        return;
+      }
       if (claim && e.type === "unavailable-id") {
         open("EXPRESS", profile, true);
         return;
@@ -116,7 +132,9 @@ export function party({ onState, onStatus, onLost, getMatch }) {
           fail("The conductor left. Your previous earnings are safe.");
       };
       watchLink(c, lost);
-      c.on("open", () => c.send({ join: profile }));
+      c.on("open", () =>
+        c.send({ join: { name: profile.name, gear: profile.gear } }),
+      );
       c.on("data", (d) => {
         if (peer !== p || !d) return;
         if (d.reject) {

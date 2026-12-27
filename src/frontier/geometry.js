@@ -126,6 +126,51 @@ export function landscape(scene) {
   patina(land.material, "ground");
   land.receiveShadow = true;
   scene.add(land);
+  // Reuse the original heights and normals. Only the visible sectors enter
+  // the element buffer, so hills have identical silhouettes across boundaries.
+  const sectors = [],
+    index = g.index,
+    original = index.array.slice();
+  index.setUsage(T.DynamicDrawUsage);
+  for (let j = 0; j < 136; j += 17)
+    for (let i = 0; i < 136; i += 17) {
+      const bounds = new T.Box3(),
+        data = new Uint16Array(17 * 17 * 6);
+      for (let dz = 0; dz < 17; dz++) {
+        const off = ((j + dz) * 136 + i) * 6;
+        data.set(original.subarray(off, off + 17 * 6), dz * 17 * 6);
+      }
+      const v = new T.Vector3();
+      for (const vertex of data)
+        bounds.expandByPoint(v.fromBufferAttribute(p, vertex));
+      sectors.push({ data, bounds: bounds.expandByScalar(3), visible: null });
+    }
+  const frustum = new T.Frustum(),
+    clip = new T.Matrix4();
+  function groundView(camera) {
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    let changed = false;
+    for (const sector of sectors) {
+      const visible = frustum.intersectsBox(sector.bounds);
+      if (visible !== sector.visible) changed = true;
+      sector.visible = visible;
+    }
+    if (!changed) return;
+    let n = 0;
+    for (const { visible, data } of sectors)
+      if (visible) {
+        index.array.set(data, n);
+        n += data.length;
+      }
+    g.setDrawRange(0, n);
+    index.clearUpdateRanges();
+    index.addUpdateRange(0, n);
+    index.needsUpdate = true;
+  }
+
   // Layered sedimentary ridges stay visible past the playable region.
   for (let j = 0; j < 3; j++) {
     let geo = new T.BufferGeometry(),
@@ -210,6 +255,7 @@ export function landscape(scene) {
   const track = new T.Mesh(meshData(rails), surface());
   track.receiveShadow = true;
   scene.add(track);
+  return groundView;
 }
 export function heavens(scene) {
   const sky = new T.Mesh(
@@ -237,6 +283,7 @@ export function heavens(scene) {
    }`,
     }),
   );
+  sky.renderOrder = 100;
   scene.add(sky);
   return sky;
 }
