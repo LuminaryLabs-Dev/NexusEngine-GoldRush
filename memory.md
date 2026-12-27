@@ -1,8 +1,10 @@
 # Repo Memory
 
-## Purpose
+## Mercy Crossing production route
 
-`NexusEngine-GoldRush` is the destination repo for the modern Gold Rush rebuild. It should become a static-browser-deployable game backed by NexusRealtime-style kit composition and room orchestration.
+Use the entry in .agent/gold-rush-spine-v0.0.1.jsonl. The active browser game uses Nexus Engine 0.0.7 commit ca2a2584b3d173b245a11101ecf7abd0c8fd968b and the factories in src/kits/frontier. The runtime kit owns gameplay. Three.js presents its state. Static builds use PeerJS. The optional Node host runs authoritative rooms over WebSockets. Pushes to main use the existing Pages deployment. Keep the old code and source-intake gates for reference.
+
+## Prior NexusRealtime decisions and import history
 
 ## Architecture Decisions
 

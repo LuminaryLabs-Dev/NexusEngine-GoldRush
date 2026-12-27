@@ -107,40 +107,62 @@ for (const count of [1, 2, 12, 50, 100]) {
 }
 
 // Construct the same buffers as the WebGL adapter, including the reduced meshes.
-import {meshData} from '../../src/frontier/geometry.js'
-import {ground} from '../../src/kits/frontier/valley.js'
-const geometryKeys=new Set()
-import {createHash} from 'node:crypto'
-let triangles=0,lowTriangles=0
-for(const m of models.values()){
- for(const low of [false,true]){
-   const g=meshData(low?m.lod:m.parts,low),pos=g.attributes.position
-   assert(pos.count>0&&pos.count%3===0&&Number.isFinite(g.boundingSphere.radius))
-   assert(g.attributes.normal.array.every(Number.isFinite))
-   if(!low){
-    const key=createHash('sha256').update(pos.array).digest('hex')
-    assert(!geometryKeys.has(key),m.id)
-    geometryKeys.add(key);triangles+=pos.count/3
-   }else lowTriangles+=pos.count/3
-   g.dispose()
- }
+import { meshData } from "../../src/frontier/geometry.js";
+import { ground } from "../../src/kits/frontier/valley.js";
+const geometryKeys = new Set();
+import { createHash } from "node:crypto";
+let triangles = 0,
+  lowTriangles = 0;
+for (const m of models.values()) {
+  for (const low of [false, true]) {
+    const g = meshData(low ? m.lod : m.parts, low),
+      pos = g.attributes.position;
+    assert(
+      pos.count > 0 &&
+        pos.count % 3 === 0 &&
+        Number.isFinite(g.boundingSphere.radius),
+    );
+    assert(g.attributes.normal.array.every(Number.isFinite));
+    if (!low) {
+      const key = createHash("sha256").update(pos.array).digest("hex");
+      assert(!geometryKeys.has(key), m.id);
+      geometryKeys.add(key);
+      triangles += pos.count / 3;
+    } else lowTriangles += pos.count / 3;
+    g.dispose();
+  }
 }
-assert(lowTriangles<triangles)
-console.log('geometry',geometryKeys.size,triangles,lowTriangles)
-const test=game.reset(16)
-for(let target of [...valley.banks,...valley.veins,...valley.supplies]){
- assert(Number.isFinite(ground(target.x,target.z)))
- assert(Array.from({length:16},(_,i)=>i*Math.PI/8).some(t=>!test.blocked(target.x+2.35*Math.sin(t),target.z+2.35*Math.cos(t))))
+assert(lowTriangles < triangles);
+console.log("geometry", geometryKeys.size, triangles, lowTriangles);
+const test = game.reset(16);
+for (let target of [...valley.banks, ...valley.veins, ...valley.supplies]) {
+  assert(Number.isFinite(ground(target.x, target.z)));
+  assert(
+    Array.from({ length: 16 }, (_, i) => (i * Math.PI) / 8).some(
+      (t) =>
+        !test.blocked(
+          target.x + 2.35 * Math.sin(t),
+          target.z + 2.35 * Math.cos(t),
+        ),
+    ),
+  );
 }
-test.add('r1');test.add('r2');test.start()
-advance(195,()=>{for(const p of test.state.players)if(test.state.phase==='yard')test.input(p.id,{yaw:-Math.PI/2,z:1,use:true})})
-assert.equal(test.state.phase,'run')
-advance(70,()=>test.input('r1',{yaw:-Math.PI/2,shoot:true}))
-assert.equal(test.state.players[1].done,'Lost')
-assert.equal(test.state.players[0].kills,1)
-advance(48,()=>test.input('r1',{reload:true}))
-assert.equal(test.state.players[0].mag,6)
-test.state.time=239.98
-advance(1);assert.equal(test.state.phase,'results')
-assert.equal(test.state.players[0].done,'Stranded')
-console.log('combat, reloading, lockdown and interaction clearances passed')
+test.add("r1");
+test.add("r2");
+test.start();
+advance(195, () => {
+  for (const p of test.state.players)
+    if (test.state.phase === "yard")
+      test.input(p.id, { yaw: -Math.PI / 2, z: 1, use: true });
+});
+assert.equal(test.state.phase, "run");
+advance(70, () => test.input("r1", { yaw: -Math.PI / 2, shoot: true }));
+assert.equal(test.state.players[1].done, "Lost");
+assert.equal(test.state.players[0].kills, 1);
+advance(48, () => test.input("r1", { reload: true }));
+assert.equal(test.state.players[0].mag, 6);
+test.state.time = 239.98;
+advance(1);
+assert.equal(test.state.phase, "results");
+assert.equal(test.state.players[0].done, "Stranded");
+console.log("combat, reloading, lockdown and interaction clearances passed");

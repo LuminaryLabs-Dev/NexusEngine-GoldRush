@@ -1,4 +1,76 @@
-# NexusEngine Gold Rush
+# Gold Rush · Mercy Crossing
+
+[Play on GitHub Pages](https://luminarylabs-dev.github.io/NexusEngine-GoldRush/) · [Production review](docs/mercy-crossing.md)
+
+Catch the train, mine a claim and reach a wagon before the four-minute lockdown. Each strike raises the stakes. Heavy bags slow you down and attract outlaws. Bank what you have or head out to the other four settlements for richer claims.
+
+## Controls
+
+| Action | Desktop | Touch |
+| --- | --- | --- |
+| Walk | WASD, Shift to sprint | Drag on the left |
+| Look | Click for mouse capture, drag or use arrow keys | Drag on the right |
+| Board, mine, loot or bank | Hold E | Hold Use |
+| Fire | Left click or Space | Fire |
+| Aim and reload | Right click to aim, R to reload | Automatic targeting tolerance, R to reload |
+| Pause | Escape or pause button | Pause button |
+
+Online matches continue while the menu is open. Gold, equipment and settings are saved in the current browser. No account or payment is required. Closing a peer host ends its room.
+
+## Launch
+
+Use Node 24 and a WebGL 2 browser. Run from the repository root.
+
+```sh
+npm ci
+npm run dev -- --host 127.0.0.1
+```
+
+Open the printed address under `/NexusEngine-GoldRush/`. Choose Play and Depart solo. Walk forward and hold E at the first carriage. In the field, the closest vein is 11 metres straight ahead. Walk back and right to the covered wagon after your first strike.
+
+### Multiplayer
+
+The static site uses PeerJS. Choose Host and share the displayed room code, or choose Quick match for the public Express room. When all riders have joined, the conductor starts the train. Everyone must board. Actual peer connectivity depends on WebRTC support and network conditions.
+
+The optional Node server runs the same simulation and serves the built client over HTTP with same-origin WebSockets. This is the tested path for larger rooms. It binds to loopback by default. It is separate from GitHub Pages.
+
+```sh
+npm run build
+npm run serve:online
+```
+
+Open [the local railway](http://127.0.0.1:8091/NexusEngine-GoldRush/). The server assigns a new conductor if one leaves. Rooms are in memory. Set HOST and PORT to configure a different listener. This is a development server with local player profiles. Public competitive hosting still needs operational controls and a trusted economy.
+
+## Engine and assets
+
+The active entry is `src/frontier/main.js`. Nexus Engine's 0.0.7 branch is pinned at `ca2a2584b3d173b245a11101ecf7abd0c8fd968b`. Upstream still labels the package 0.0.5. The build verifies the locked commit. The match kit runs on the Nexus scheduler. Frontier.nexus and Model.nexus instantiate the roster, landscape and mesh parts. Three.js handles WebGL presentation and batching.
+
+The catalog contains 548 geometry variants across 74 families. Some differ in dimensions. The full and reduced meshes, repaints and repeated instances are counted separately from the variant total. The art direction is stylized. Original score by OpenAI Sound, with game effects generated through Web Audio. Rye and Oswald are supplied by Fontsource under the SIL Open Font License.
+
+## Reproduce checks
+
+```sh
+CI=true npm run check
+npx playwright install chromium
+npm run preview -- --host 127.0.0.1
+```
+
+In another terminal, use the printed preview address for the route check. Run the two railway commands while the Node server is running.
+
+```sh
+npm run proof:public -- --url http://127.0.0.1:4173/NexusEngine-GoldRush/
+node tools/validation/railway-browsers.mjs
+node tools/validation/railway-load.mjs 100
+```
+
+The public route uses player controls. Its screenshots and sanitized report go under ignored output/route. Existing NexusRealtime, ProtoKit and legacy import checks remain available as migration evidence.
+
+---
+
+## Historical prototype reference
+
+The following notes describe the prior runtime and its tooling. Use the instructions above for the playable edition.
+
 
 ![NexusEngine Gold Rush playable-loop overview](docs/assets/brand/cover-1280x640.png)
 

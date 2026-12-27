@@ -168,3 +168,7 @@ Status: active
 ## 2026-12-27 · Engine migration
 
 Opened the Gold Rush production spine on the authorized main branch. Verified the upstream 0.0.7 commit and inspected the original train and deployment gates.
+
+## 2026-12-27 · Browser route and online authority
+
+Mercy Crossing now owns the browser entry. See docs/mercy-crossing.md for geometry, controls, local multiplayer tests and deployment boundaries.

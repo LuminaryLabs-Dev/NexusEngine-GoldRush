@@ -18,7 +18,12 @@ export function prompt(s, p, valley) {
   );
   if (loot && distance(p, loot) < 2.55) return loot;
   if (p.gold && distance(p, bank) < 3.1) return { ...bank, kind: "cash" };
-  if (ore && distance(p, ore) < 2.8) return ore;
+  if (
+    ore &&
+    distance(p, ore) < 2.8 &&
+    p.gold < (p.gear === "satchel" ? 180 : 100)
+  )
+    return ore;
   if (p.gold) return { ...bank, kind: "cash" };
   return ore || loot;
 }

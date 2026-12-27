@@ -2,7 +2,9 @@
 
 Status: active
 
-## Objective
+Mercy Crossing supersedes the old runtime and branch directions below. Ship and review the Nexus Engine 0.0.7 factory game on main. Use the active project spine and docs/mercy-crossing.md for limits and evidence. The original client and its import gates remain as migration references.
+
+## Prior prototype objective
 
 Advance `NexusEngine-GoldRush` toward a high-fidelity wild-west extraction battle royale using NexusRealtime, NexusRealtime-Kits, ProtoKits, GoldRush custom kits, approved legacy assets, repeatable validation, and a strict full-version rebuild loop.
 

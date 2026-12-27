@@ -1,58 +1,118 @@
-import {chromium} from 'playwright'
-import assert from 'node:assert/strict'
-import {mkdir} from 'node:fs/promises'
-import {sanitizedConsoleJson,writeSanitizedJsonArtifact,sanitizePathForOutput} from '../safety/publicArtifactSanitizer.mjs'
-const repoRoot=process.cwd()
-const option=process.argv.indexOf('--url')
-const url=option>0?process.argv[option+1]:process.env.URL||process.env.GOLDRUSH_PUBLIC_URL||'https://luminarylabs-dev.github.io/NexusEngine-GoldRush/'
-const config={executablePath:process.env.CHROMIUM_PATH||undefined,args:['--enable-unsafe-swiftshader','--disable-dev-shm-usage','--disable-background-timer-throttling','--disable-renderer-backgrounding']}
-const browser=await chromium.launch(config)
-const report={steps:[],errors:[]}
-await mkdir('output/route',{recursive:true})
-const page=await browser.newPage({viewport:{width:920,height:580}})
-page.setDefaultTimeout(90000)
-page.on('pageerror',e=>report.errors.push(e.message))
-page.on('console',m=>{if(m.type()==='error')report.errors.push(m.text().slice(0,250))})
-const state=()=>page.evaluate(()=>window.GoldRushHost.getState())
-const phase=p=>page.waitForFunction(p=>window.GoldRushHost?.getState().screen===p,p)
-const click=a=>page.locator('[data-action="'+a+'"]').click()
-const hold=async (key,test)=>{await page.keyboard.down(key);try{await page.waitForFunction(test)}finally{await page.keyboard.up(key)}}
-async function snap(name){
- const file='output/route/'+name+'.jpg'
- await page.screenshot({path:file,quality:88})
- const s=await state()
- report.steps.push({name,screen:s.screen,frames:s.graphics.frame,calls:s.graphics.calls,triangles:s.graphics.triangles,gold:s.localPlayer.gold,cash:s.localPlayer.cash,proof:sanitizePathForOutput(file,{repoRoot})})
- console.log(name,s.screen,s.graphics.frame,s.localPlayer.x,s.localPlayer.z)
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import {
+  sanitizedConsoleJson,
+  writeSanitizedJsonArtifact,
+  sanitizePathForOutput,
+} from "../safety/publicArtifactSanitizer.mjs";
+const repoRoot = process.cwd();
+const option = process.argv.indexOf("--url");
+const url =
+  option > 0
+    ? process.argv[option + 1]
+    : process.env.URL ||
+      process.env.GOLDRUSH_PUBLIC_URL ||
+      "https://luminarylabs-dev.github.io/NexusEngine-GoldRush/";
+const config = {
+  executablePath: process.env.CHROMIUM_PATH || undefined,
+  args: [
+    "--enable-unsafe-swiftshader",
+    "--disable-dev-shm-usage",
+    "--disable-background-timer-throttling",
+    "--disable-renderer-backgrounding",
+  ],
+};
+const browser = await chromium.launch(config);
+const report = { steps: [], errors: [] };
+await mkdir("output/route", { recursive: true });
+const page = await browser.newPage({ viewport: { width: 920, height: 580 } });
+page.setDefaultTimeout(90000);
+page.on("pageerror", (e) => report.errors.push(e.message));
+page.on("console", (m) => {
+  if (m.type() === "error") report.errors.push(m.text().slice(0, 250));
+});
+const state = () => page.evaluate(() => window.GoldRushHost.getState());
+const phase = (p) =>
+  page.waitForFunction((p) => window.GoldRushHost?.getState().screen === p, p);
+const click = (a) => page.locator('[data-action="' + a + '"]').click();
+const hold = async (key, test) => {
+  await page.keyboard.down(key);
+  try {
+    await page.waitForFunction(test);
+  } finally {
+    await page.keyboard.up(key);
+  }
+};
+async function snap(name) {
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      ),
+  );
+  const file = "output/route/" + name + ".jpg";
+  await page.screenshot({ path: file, quality: 88 });
+  const s = await state();
+  report.steps.push({
+    name,
+    screen: s.screen,
+    frames: s.graphics.frame,
+    calls: s.graphics.calls,
+    triangles: s.graphics.triangles,
+    gold: s.localPlayer.gold,
+    cash: s.localPlayer.cash,
+    proof: sanitizePathForOutput(file, { repoRoot }),
+  });
+  console.log(
+    name,
+    s.screen,
+    s.graphics.frame,
+    s.localPlayer.x,
+    s.localPlayer.z,
+  );
 }
-try{
- await page.goto(url,{waitUntil:'domcontentloaded'})
- await phase('start')
- await snap('01-title')
- assert((await state()).models>=500)
- await click('play-title');await phase('lobby')
- await click('enter-run');await phase('yard')
- await page.keyboard.down('e')
- await hold('w',()=>window.GoldRushHost.getState().phase==='ride')
- await page.keyboard.up('e')
- await phase('run')
- await snap('02-claim')
- await hold('w',()=>window.GoldRushHost.getState().localPlayer.z<=-8.8)
- await hold('e',()=>window.GoldRushHost.getState().localPlayer.gold>0)
- await snap('03-cargo')
- await hold('s',()=>window.GoldRushHost.getState().localPlayer.z>=.6)
- await hold('d',()=>window.GoldRushHost.getState().localPlayer.x>1.67)
- await hold('e',()=>window.GoldRushHost.getState().screen==='results')
- await snap('04-results')
- const result=await state()
- assert(result.localPlayer.cash>0&&result.bank===result.localPlayer.cash)
- assert(result.events.some(x=>x.type==='mine')&&result.events.some(x=>x.type==='cash'))
- await click('play-title');await phase('lobby')
- assert.equal((await state()).bank,result.bank)
- await page.reload();await phase('start');assert.equal((await state()).bank,result.bank)
- assert.deepEqual(report.errors,[])
- report.status='passed'
-} finally{
- await writeSanitizedJsonArtifact('output/route/results.json',report,{repoRoot})
- console.log(sanitizedConsoleJson(report,{repoRoot}))
- await browser.close()
+try {
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await phase("start");
+  await snap("01-title");
+  assert((await state()).models >= 500);
+  await click("play-title");
+  await phase("lobby");
+  await click("enter-run");
+  await phase("yard");
+  await page.keyboard.down("e");
+  await hold("w", () => window.GoldRushHost.getState().phase === "ride");
+  await page.keyboard.up("e");
+  await phase("run");
+  await snap("02-claim");
+  await hold("w", () => window.GoldRushHost.getState().localPlayer.z <= -8.8);
+  await hold("e", () => window.GoldRushHost.getState().localPlayer.gold > 0);
+  await snap("03-cargo");
+  await hold("s", () => window.GoldRushHost.getState().localPlayer.z >= 0.6);
+  await hold("d", () => window.GoldRushHost.getState().localPlayer.x > 1.67);
+  await hold("e", () => window.GoldRushHost.getState().screen === "results");
+  await snap("04-results");
+  const result = await state();
+  assert(
+    result.localPlayer.cash > 0 && result.bank === result.localPlayer.cash,
+  );
+  assert(
+    result.events.some((x) => x.type === "mine") &&
+      result.events.some((x) => x.type === "cash"),
+  );
+  await click("play-title");
+  await phase("lobby");
+  assert.equal((await state()).bank, result.bank);
+  await page.reload();
+  await phase("start");
+  assert.equal((await state()).bank, result.bank);
+  assert.deepEqual(report.errors, []);
+  report.status = "passed";
+} finally {
+  await writeSanitizedJsonArtifact("output/route/results.json", report, {
+    repoRoot,
+  });
+  console.log(sanitizedConsoleJson(report, { repoRoot }));
+  await browser.close();
 }

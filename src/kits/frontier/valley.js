@@ -191,5 +191,24 @@ export function layout({ seed }) {
       ["boulder", "sandstone"].includes(f) ? [1.8 * s, 1.8 * s] : null,
     );
   }
+  for (const [j, [x, z]] of towns.entries()) {
+    for (let k = 0; k < 48; k++) {
+      const side = k % 2 ? 1 : -1,
+        offset = side < 0 && !j ? 4.72 : 5.47;
+      put(
+        k % 8 === 0 ? "yucca" : k % 3 ? "grass" : "gravel",
+        k % 10,
+        x + side * (offset + r() * 0.56),
+        z + r() * 50 - 25,
+        r() * 6,
+        0.31 + r() * 0.54,
+      );
+    }
+    put("saguaro", j, x + 5.7, z - 23.7, 1, 0.86);
+    put("saguaro", j + 2, x - 4.65, z - 26, 0.2, 1.23);
+    put("keg", j, x + 6.5, z - 6);
+    put("trough", j, x + 6.25, z + 6, Math.PI / 2);
+    put("wheel", j, x + 6.47, z + 4, Math.PI / 2);
+  }
   return { props, blocks, banks, veins, supplies };
 }
