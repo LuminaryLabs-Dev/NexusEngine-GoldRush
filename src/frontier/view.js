@@ -180,8 +180,17 @@ export function frontierView(canvas, pack) {
     wind(elapsed);
     train.visible = !inField;
     train.position.set(-7, 0.18, ride ? s.time * s.time * 4 : 0);
-    for (const a of actors.values()) a.group.visible = false;
-    for (let [i, p] of [...s.players, ...s.bots].entries()) {
+    // Retire meshes when the roster changes. Replaying can reuse a rider ID
+    // with a different loadout, so the lobby also ends the actor lifetime.
+    const roster = [...s.players, ...s.bots];
+    const active = new Set(roster.map((p) => p.id));
+    for (const [id, a] of actors) {
+      if (s.phase === "lobby" || !active.has(id)) {
+        scene.remove(a.group);
+        actors.delete(id);
+      } else a.group.visible = false;
+    }
+    for (let [i, p] of roster.entries()) {
       if (menu || ride || p.done || distance(me, p) > 85) continue;
       const a = actors.get(p.id) || actor(p, i >= s.players.length, i);
       a.group.visible = true;

@@ -55,11 +55,12 @@ npx playwright install chromium
 npm run preview -- --host 127.0.0.1
 ```
 
-In another terminal, use the printed preview address for the route check. Run the two railway commands while the Node server is running.
+In another terminal, use the printed preview address for the route check. Run the railway commands while the Node server is running. See the [PeerJS test setup](docs/mercy-crossing.md#multiplayer-follow-up) to exercise the static client instead.
 
 ```sh
 npm run proof:public -- --url http://127.0.0.1:4173/NexusEngine-GoldRush/
 node tools/validation/railway-browsers.mjs
+node tools/validation/railway-browsers.mjs --quick --leave-yard
 node tools/validation/railway-load.mjs 100
 ```
 

@@ -1,5 +1,31 @@
-import { decode } from "../kits/frontier/wire.js";
+import { decode, encode } from "../kits/frontier/wire.js";
 import { Peer } from "peerjs";
+// Abruptly closing a tab can leave a PeerJS data channel open after ICE fails.
+// Allow a transient loss to recover, then release the rider and the boarding gate.
+function watchLink(channel, lost) {
+  const rtc = channel.peerConnection;
+  if (!rtc) return;
+  let grace;
+  const stop = () => {
+    clearTimeout(grace);
+    rtc.removeEventListener("connectionstatechange", check);
+  };
+  function expire() {
+    stop();
+    lost();
+    channel.close();
+  }
+  function check() {
+    clearTimeout(grace);
+    if (rtc.connectionState === "disconnected")
+      grace = setTimeout(expire, 4500);
+    if (rtc.connectionState === "failed" || rtc.connectionState === "closed")
+      expire();
+  }
+  channel.on("close", stop);
+  rtc.addEventListener("connectionstatechange", check);
+  check();
+}
 // One authority accepts intentions only. Inventory, damage and clocks never come from players.
 export function party({ onState, onStatus, onLost, getMatch }) {
   let peer,
@@ -10,7 +36,9 @@ export function party({ onState, onStatus, onLost, getMatch }) {
     mode = "",
     lastSend = 0,
     connections = new Map();
-  const prefix = "goldrush-rail-v7-";
+  let previous;
+  const synced = new WeakSet();
+  const prefix = "goldrush-rail-v8-";
   const local =
     location.hostname === "127.0.0.1" &&
     new URLSearchParams(location.search).has("relay");
@@ -32,6 +60,7 @@ export function party({ onState, onStatus, onLost, getMatch }) {
     code = "";
     connecting = false;
     connections.clear();
+    previous = null;
     old?.destroy();
   }
   function fail(message) {
@@ -81,27 +110,30 @@ export function party({ onState, onStatus, onLost, getMatch }) {
         reliable: true,
         serialization: "binary",
       }));
+      let snapshot;
+      const lost = () => {
+        if (peer === p)
+          fail("The conductor left. Your previous earnings are safe.");
+      };
+      watchLink(c, lost);
       c.on("open", () => c.send({ join: profile }));
       c.on("data", (d) => {
-        if (peer !== p) return;
+        if (peer !== p || !d) return;
         if (d.reject) {
           fail("Room closed or already running. Host a new train.");
           return;
         }
+        snapshot = decode(snapshot, d);
         if (
-          !d.state ||
-          !Array.isArray(d.state.players) ||
-          !d.state.players.some((x) => x.id === p.id)
+          !Array.isArray(snapshot?.players) ||
+          !snapshot.players.some((x) => x.id === p.id)
         )
           return;
         clearTimeout(deadline);
         connecting = false;
-        onState(d.state, p.id);
+        onState(snapshot, p.id);
       });
-      c.on("close", () => {
-        if (peer === p)
-          fail("The conductor left. Your previous earnings are safe.");
-      });
+      c.on("close", lost);
     });
     p.on("connection", (c) => {
       if (peer !== p || mode !== "host") {
@@ -116,6 +148,7 @@ export function party({ onState, onStatus, onLost, getMatch }) {
       };
       c.on("close", drop);
       c.on("error", drop);
+      watchLink(c, drop);
       let last = 0;
       c.on("data", (d) => {
         if (peer !== p || !d) return;
@@ -156,9 +189,23 @@ export function party({ onState, onStatus, onLost, getMatch }) {
       if (server?.open && server.bufferSize < 3) server.send({ input });
       return;
     }
-    const state = getMatch().state;
-    for (let c of connections.values())
-      if (c.open && c.bufferSize < 2) c.send({ state });
+    if (!connections.size) return;
+    const { next, patch } = encode(getMatch().state, previous);
+    previous = next;
+    const full = { state: next };
+    const update = patch && JSON.parse(patch);
+    for (let c of connections.values()) {
+      if (
+        !c.open ||
+        c.bufferSize >= 2 ||
+        c.dataChannel?.bufferedAmount >= 128000
+      ) {
+        synced.delete(c);
+        continue;
+      }
+      c.send(update && synced.has(c) ? update : full);
+      synced.add(c);
+    }
   }
   return {
     open,
