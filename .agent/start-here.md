@@ -1,5 +1,8 @@
 # Start Here
 
+Active project spine: [.agent/gold-rush-spine-v0.0.1.jsonl](gold-rush-spine-v0.0.1.jsonl). Read entry first.
+
+
 Status: active
 
 ## Purpose

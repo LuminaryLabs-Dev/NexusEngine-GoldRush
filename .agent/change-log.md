@@ -164,3 +164,7 @@ Status: active
 - 2026-08-28 UTC - Implemented the canonical 180x110 Gold Rush normal-area greybox with one continuous terrain/collider source, terrain-owned routes, canyon walls, mine/town shelves, primitive landmarks, deferred gameplay/decor layers, updated v0.0.2 kit snapshots, and local browser/build proof.
 - 2026-08-28 UTC - Unified WASD, loading camera, and run camera around one look transform; corrected reversed A/D screen-relative movement and added directional-alignment validation to the existing camera and train proofs.
 - 2026-08-28 UTC - Replaced the bounded terrain implementation with deterministic `goldrush-seeded-world-r1`: a 10.24-kilometer world, 128-meter camera-centered tiles, four concentric LOD rings, a local shared-source collider, stable tile-owned features, and the authored basin blended at the origin. Refined canyon framing, destination silhouettes, and route width through five passing Lavapipe video review iterations; `CI=true npm run check`, production build, and exact Pages-route extraction proof passed. Non-CI check remains blocked only at the intentionally required absent external NexusSimulator discovery gate.
+
+## 2026-12-27 · Engine migration
+
+Opened the Gold Rush production spine on the authorized main branch. Verified the upstream 0.0.7 commit and inspected the original train and deployment gates.
