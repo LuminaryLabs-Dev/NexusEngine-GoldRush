@@ -38,7 +38,7 @@ export function party({ onState, onStatus, onLost, getMatch }) {
     connections = new Map();
   let previous;
   const synced = new WeakSet();
-  const prefix = "goldrush-rail-v8-";
+  const prefix = "goldrush-rail-v9-";
   const local =
     location.hostname === "127.0.0.1" &&
     new URLSearchParams(location.search).has("relay");

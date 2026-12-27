@@ -1,5 +1,6 @@
 import { defineRuntimeKit } from "nexusengine/runtime-kit";
 import { clamp, towns } from "./valley.js";
+import { capacity, guide, inside, same, payout } from "./district.js";
 import { random } from "./models.js";
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 export const closest = (p, list) =>
@@ -7,30 +8,19 @@ export const closest = (p, list) =>
     (best, x) => (!best || distance(p, x) < distance(p, best) ? x : best),
     null,
   );
-export function prompt(s, p, valley) {
+export function prompt(s, p, valley, explore = false) {
   if (!p || p.done) return null;
   if (s.phase === "yard") return { kind: "board", x: -5.6, z: 0 };
-  const loot = closest(p, s.drops);
-  const bank = closest(p, valley.banks);
-  const ore = closest(
-    p,
-    s.ore.filter((v) => v.left > 0),
-  );
-  if (loot && distance(p, loot) < 2.55) return loot;
-  if (p.gold && distance(p, bank) < 3.1) return { ...bank, kind: "cash" };
-  if (
-    ore &&
-    distance(p, ore) < 2.8 &&
-    p.gold < (p.gear === "satchel" ? 180 : 100)
-  )
-    return ore;
-  if (p.gold) return { ...bank, kind: "cash" };
-  return ore || loot;
+  return s.phase === "run" ? guide(s, p, valley, explore) : null;
 }
 export const range = {
   cash: 3.1,
   mine: 2.8,
   board: 2.5,
+  enter: 2.18,
+  leave: 2.18,
+  cart: 1.88,
+  refine: 2.18,
   loot: 2.55,
   supply: 2.55,
 };
@@ -47,9 +37,10 @@ export function makeMatch(valley, seed = 1) {
     drops: [],
     ore: [],
     events: [],
+    falls: [],
     serial: 0,
   };
-  let ambush = 0;
+  const alerts = new Map();
   function add(id, name = "Rider", gear = "revolver") {
     if (
       state.phase !== "lobby" ||
@@ -72,6 +63,14 @@ export function makeMatch(valley, seed = 1) {
       mag: 6,
       reserve: 24,
       gold: 0,
+      fine: 0,
+      refined: 0,
+      bonus: 0,
+      stolen: 0,
+      zone: 0,
+      cart: 0,
+      scan: 0,
+      latch: false,
       kills: 0,
       cash: 0,
       ready: false,
@@ -83,10 +82,24 @@ export function makeMatch(valley, seed = 1) {
     });
     return true;
   }
+  function spill(p) {
+    if (!p.gold) return;
+    state.drops.push({
+      x: p.x,
+      z: p.z,
+      zone: p.zone,
+      kind: "loot",
+      gold: p.gold,
+      fine: p.fine,
+      refined: p.refined,
+      bonus: p.bonus,
+      owner: p.id,
+    });
+    p.gold = p.fine = p.bonus = p.refined = 0;
+  }
   function remove(id) {
     const p = state.players.find((x) => x.id === id);
-    if (p?.gold && !p.done)
-      state.drops.push({ x: p.x, z: p.z, kind: "loot", gold: p.gold });
+    if (p?.gold && !p.done) spill(p);
     state.players = state.players.filter((x) => x.id !== id);
     controls.delete(id);
   }
@@ -99,6 +112,7 @@ export function makeMatch(valley, seed = 1) {
       z: num(c.z),
       yaw: Number.isFinite(c.yaw) ? c.yaw % (Math.PI * 2) : 0,
       use: !!c.use,
+      scan: !!c.scan,
       shoot: !!c.shoot,
       sprint: !!c.sprint,
       reload: !!c.reload,
@@ -108,6 +122,7 @@ export function makeMatch(valley, seed = 1) {
   function emit(type, p, amount = 0) {
     state.events.push({
       n: ++state.serial,
+      zone: p.zone || 0,
       type,
       id: p.id,
       x: p.x,
@@ -122,7 +137,7 @@ export function makeMatch(valley, seed = 1) {
     state.time = 0;
     return true;
   }
-  function spawn(x, z) {
+  function spawn(x, z, zone = 0) {
     const id = "outlaw-" + (state.bots.length + 1);
     state.bots.push({
       id,
@@ -134,13 +149,27 @@ export function makeMatch(valley, seed = 1) {
       move: 0,
       done: "",
       gold: 9,
+      zone,
+      fine: 900,
+      bonus: 0,
+      refined: 0,
+      kills: 0,
     });
   }
   function arrive() {
     state.phase = "run";
     state.time = 0;
     controls.clear();
-    state.ore = valley.veins.map((v) => ({ ...v, kind: "mine", left: 5 }));
+    state.ore = valley.veins.map((v, i) => ({
+      ...v,
+      kind: "mine",
+      zone: 0,
+      grade: i ? 64 + Math.floor(rand() * 27) : 100,
+      left: 5,
+    }));
+    for (const shaft of valley.shafts)
+      for (const v of shaft.seams)
+        state.ore.push({ ...v, left: v.hidden ? 2 : 4 });
     state.drops = valley.supplies.map((v) => ({ ...v, kind: "supply" }));
     state.players.forEach((p, i) => {
       let [x, z] = towns[Math.floor(i / 20) % towns.length];
@@ -177,13 +206,24 @@ export function makeMatch(valley, seed = 1) {
         if (!grid.has(i)) grid.set(i, []);
         grid.get(i).push(b);
       }
-  function blocked(x, z, r = 0.38) {
+  function blocked(x, z, r = 0.38, zone = 0) {
+    if (zone)
+      return (
+        !inside(valley.shafts[zone - 1], x, z, r) ||
+        state.falls.some(
+          (f) =>
+            f.zone === zone &&
+            f.fallen &&
+            Math.hypot(x - f.x, z - f.z) < 1.1 + r,
+        )
+      );
     if (Math.abs(x) > 183 || Math.abs(z) > 183) return true;
     return grid
       .get(key(x, z))
       ?.some((b) => Math.abs(b.x - x) < b.w + r && Math.abs(b.z - z) < b.d + r);
   }
   function clear(a, b) {
+    if (!same(a, b)) return false;
     const steps = Math.ceil(distance(a, b) * 2);
     for (let i = 1; i < steps; i++)
       if (
@@ -191,6 +231,7 @@ export function makeMatch(valley, seed = 1) {
           a.x + ((b.x - a.x) * i) / steps,
           a.z + ((b.z - a.z) * i) / steps,
           0.03,
+          a.zone,
         )
       )
         return false;
@@ -201,8 +242,8 @@ export function makeMatch(valley, seed = 1) {
       p.x = clamp(p.x + x, -5.15, 9);
       p.z = clamp(p.z + z, -32, 32);
     } else {
-      if (!blocked(p.x + x, p.z)) p.x += x;
-      if (!blocked(p.x, p.z + z)) p.z += z;
+      if (!blocked(p.x + x, p.z, 0.38, p.zone)) p.x += x;
+      if (!blocked(p.x, p.z + z, 0.38, p.zone)) p.z += z;
     }
     p.move = Math.hypot(x, z) > 0.0001 ? 1 : 0;
   }
@@ -213,14 +254,9 @@ export function makeMatch(valley, seed = 1) {
     if (!target.hp) {
       target.done = "Lost";
       target.move = 0;
-      by.kills = (by.kills || 0) + 1;
-      state.drops.push({
-        kind: "loot",
-        x: target.x,
-        z: target.z,
-        gold: target.gold || 4,
-      });
-      target.gold = 0;
+      if (by) by.kills = (by.kills || 0) + 1;
+      spill(target);
+      target.cart = 0;
       emit("down", target);
     }
   }
@@ -229,6 +265,27 @@ export function makeMatch(valley, seed = 1) {
     let c = controls.get(p.id);
     if (!c || state.time - c.at > 0.42) c = { x: 0, z: 0, yaw: p.yaw };
     p.yaw = c.yaw;
+    if (!c.use) p.latch = false;
+    p.scan = Math.max(0, p.scan - dt);
+    if (p.cart) {
+      p.z += clamp(p.cart - p.z, -dt * 12, dt * 12);
+      if (Math.abs(p.z - p.cart) < 0.01) {
+        p.cart = 0;
+        p.latch = true;
+        emit("stop", p);
+      }
+      return;
+    }
+    if (state.phase === "run" && c.scan && !p.scan) {
+      p.scan = 4;
+      let found = 0;
+      for (const v of state.ore)
+        if (v.hidden && same(v, p) && distance(p, v) < 15) {
+          v.hidden = false;
+          found++;
+        }
+      emit("scan", p, found);
+    }
     const sn = Math.sin(p.yaw),
       cs = Math.cos(p.yaw),
       speed =
@@ -257,7 +314,7 @@ export function makeMatch(valley, seed = 1) {
         let best = null,
           D = p.gear === "carbine" ? 68 : 46;
         for (let bot of [...state.players, ...state.bots]) {
-          if (bot.done || bot === p) continue;
+          if (bot.done || bot === p || !same(p, bot)) continue;
           let dx = bot.x - p.x,
             dz = bot.z - p.z,
             t = dx * sn - dz * cs;
@@ -273,6 +330,10 @@ export function makeMatch(valley, seed = 1) {
         }
         if (best) hit(best, c.aim ? 48 : 34, p);
       }
+    }
+    if (!c.use || p.latch || c.shoot) {
+      p.progress = 0;
+      return;
     }
     const target = prompt(state, p, valley);
     if (
@@ -293,6 +354,10 @@ export function makeMatch(valley, seed = 1) {
       dt /
       {
         board: 0.36,
+        enter: 0.38,
+        leave: 0.38,
+        cart: 0.42,
+        refine: 1.6,
         cash: 1.25,
         mine: p.gear === "pick" ? 0.51 : 0.88,
         loot: 0.27,
@@ -306,36 +371,117 @@ export function makeMatch(valley, seed = 1) {
         p.move = 0;
         emit("board", p);
         break;
+      case "enter":
+      case "leave": {
+        const enter = target.kind === "enter";
+        const shaft = valley.shafts[(enter ? target.to : p.zone) - 1];
+        p.zone = enter ? shaft.zone : 0;
+        p.x = enter ? 0 : shaft.gate.x;
+        p.z = enter ? 0 : shaft.gate.z + 1.25;
+        p.latch = true;
+        p.move = 0;
+        p.scan = 0;
+        if (enter && !state.bots.some((b) => b.zone === p.zone))
+          spawn(0, -34, p.zone);
+        emit(target.kind, p);
+        break;
+      }
+      case "cart": {
+        const shaft = valley.shafts[p.zone - 1];
+        p.x = 0;
+        p.cart = target.z === -5 ? shaft.stations[2].z : -5;
+        p.move = 0;
+        p.latch = true;
+        emit("rail", p);
+        break;
+      }
+      case "refine": {
+        const extra = Math.ceil((p.gold - p.refined) * 0.18);
+        p.bonus += extra;
+        p.refined = p.gold;
+        p.latch = true;
+        emit("refine", p, extra);
+        break;
+      }
       case "mine": {
-        const capacity = p.gear === "satchel" ? 180 : 100;
-        if (p.gold >= capacity) break;
-        const n = Math.min(capacity - p.gold, target.value);
+        const n = Math.min(capacity(p) - p.gold, target.value);
+        if (n < 1 || !target.left) break;
         p.gold += n;
+        p.fine += target.grade * n;
         target.left--;
         emit("mine", p, n);
-        if (!ambush || state.time > ambush) {
+        if (
+          p.zone &&
+          target.grade >= 95 &&
+          !state.falls.some((f) => f.zone === p.zone)
+        ) {
+          state.falls.push({
+            zone: p.zone,
+            x: p.x,
+            z: p.z,
+            at: state.time + 3.5,
+            fallen: false,
+          });
+          emit("warning", p);
+        }
+        if (!p.zone && state.time >= (alerts.get(p.zone) || 0)) {
           spawn(p.x + 3, p.z - 15);
-          ambush = state.time + 12;
+          alerts.set(p.zone, state.time + (p.gold >= 50 ? 6 : 12));
         }
         break;
       }
       case "cash":
-        p.cash = p.gold;
+        p.cash = payout(p);
         p.gold = 0;
         p.done = "Extracted";
         p.move = 0;
         emit("cash", p, p.cash);
         break;
-      default:
+      case "loot": {
+        const take = Math.min(target.gold, capacity(p) - p.gold);
+        if (take <= 0) break;
+        for (const key of ["fine", "bonus", "refined"]) {
+          const amount = Math.floor((target[key] * take) / target.gold);
+          p[key] += amount;
+          target[key] -= amount;
+        }
+        p.gold += take;
+        target.gold -= take;
+        if (!target.gold) state.drops.splice(state.drops.indexOf(target), 1);
+        p.stolen += take;
+        emit("rob", p, take);
+        break;
+      }
+      case "supply":
         p.hp = Math.min(100, p.hp + 32);
         p.reserve += 12;
-        p.gold = Math.min(
-          p.gear === "satchel" ? 180 : 100,
-          p.gold + (target.gold || 0),
-        );
         state.drops.splice(state.drops.indexOf(target), 1);
         emit("loot", p);
     }
+  }
+  function rockfall() {
+    for (const f of state.falls) {
+      if (f.fallen || state.time < f.at) continue;
+      f.fallen = true;
+      emit("collapse", f);
+      for (const p of [...state.players, ...state.bots]) {
+        if (p.done || !same(p, f) || distance(p, f) > 3.2) continue;
+        hit(p, 54, null);
+        if (distance(p, f) < 1.6 && !p.cart) {
+          for (let i = 0; i < 20; i++) {
+            const x = f.x + Math.sin(i * 2.4) * 1.76,
+              z = f.z + Math.cos(i * 2.4) * 1.76;
+            if (!blocked(x, z, 0.38, p.zone)) {
+              p.x = x;
+              p.z = z;
+              break;
+            }
+          }
+        }
+      }
+    }
+    if (state.falls.length)
+      state.falls = state.falls.filter((f) => f.at + 8 > state.time);
   }
   function tick(dt) {
     if (state.phase === "results" || state.phase === "lobby") return;
@@ -352,18 +498,27 @@ export function makeMatch(valley, seed = 1) {
       }
       return;
     }
+    rockfall();
     state.remaining = Math.max(0, 240 - state.time);
     let alive = state.players.filter((p) => !p.done);
     for (const bot of state.bots) {
       if (bot.done) continue;
       let p = closest(
         bot,
-        alive.filter((x) => !x.done),
+        alive.filter((x) => !x.done && same(x, bot)),
       );
       bot.move = 0;
-      if (!p) break;
+      if (!p) continue;
       let d = distance(bot, p);
-      if (d > (state.remaining < 45 ? 64 : p.gold ? 32 : 17)) continue;
+      if (
+        d >
+        (state.remaining < 45
+          ? 64
+          : p.gold
+            ? 27 + Math.min(41, p.gold * 0.45)
+            : 17)
+      )
+        continue;
       bot.yaw = Math.atan2(p.x - bot.x, bot.z - p.z);
       if (d > 8) {
         let t = bot.yaw + (clear(bot, p) ? 0 : 1.02);

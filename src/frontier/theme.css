@@ -479,3 +479,470 @@ select {
     transition: none !important;
   }
 }
+
+/* The assay office. Warm, beveled gold against blued steel. */
+:root {
+  --edge: clamp(20px, 6vw, 126px);
+  --gold: #ffda75;
+  --brass: linear-gradient(
+    115deg,
+    #ad6723,
+    #f5c35e 21%,
+    #fff3b3 41%,
+    #e8a936 67%,
+    #ffdf8c 88%,
+    #cd862b
+  );
+  --iron: linear-gradient(112deg, #1e201ff7, #101921f7 60%, #101415f7);
+}
+.title {
+  background:
+    linear-gradient(90deg, #090e10e8, #10100e9c 27%, transparent 64%),
+    linear-gradient(
+      0deg,
+      #090909bb,
+      transparent 32%,
+      transparent 76%,
+      #140d073d
+    );
+  padding-bottom: 10vh;
+}
+h1 {
+  font-size: clamp(75px, min(13.2vw, 18.7vh), 224px);
+  line-height: 0.919;
+  letter-spacing: -0.062em;
+  text-shadow: none;
+  filter: drop-shadow(0 0.025em 0 #926321) drop-shadow(0 0.035em 0 #51290c)
+    drop-shadow(0 0.051em 0.03em #100c07e6);
+}
+h1 span,
+h2,
+.loading span {
+  background-image:
+    repeating-linear-gradient(131deg, transparent 0 2px, #7146001f 2px 3px),
+    linear-gradient(
+      172deg,
+      #ffdc64 2%,
+      #fff7be 26%,
+      #ffda78 45%,
+      #bb711b 47%,
+      #edb535 60%,
+      #ffde88 79%,
+      #ffefb1 85%,
+      #da921d
+    );
+  color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+}
+h1 span {
+  -webkit-text-stroke: 0.009em #ffe898;
+  display: inline-block;
+  padding: 0 0.08em 0.03em 0;
+}
+.crest {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  margin-bottom: 2.8vh;
+  color: #ffe5a0;
+  font: 600 0.87em Oswald;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+}
+.crest small,
+.fortune small,
+.balance small,
+#stats small {
+  display: block;
+  text-transform: uppercase;
+  font: 400 0.75em Oswald;
+  letter-spacing: 0.145em;
+  color: #ebd2a0;
+}
+.crest small {
+  margin-top: 3px;
+  letter-spacing: 0.18em;
+}
+.seal {
+  width: 3.4em;
+  height: 3.4em;
+  color: #efbf65;
+  flex: none;
+}
+.tag {
+  font-size: clamp(16px, 1.45vw, 24px);
+  margin: 3vh 0 3.6vh;
+  line-height: 1.28;
+  text-shadow: 0 2px 4px #000;
+}
+.actions,
+.balance,
+.fortune,
+.treasury,
+.value,
+.vitals {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+}
+.actions {
+  gap: clamp(10px, 1.35vw, 25px);
+  flex-wrap: wrap;
+}
+.title .primary {
+  min-width: 0;
+  font-size: 1.08em;
+  padding: 0.82em 1.6em;
+}
+button.primary {
+  background: var(--brass);
+  color: #261508;
+  box-shadow:
+    inset 0 0 0 3px #fff3c34f,
+    inset 0 0 0 4px #704116b0,
+    0 3px 0 #8f5514,
+    0 5px 14px #0006;
+  letter-spacing: 0.115em;
+}
+button.primary:hover,
+button.primary:focus-visible {
+  background: var(--brass);
+  filter: brightness(1.12);
+}
+button.treasury {
+  font-size: 0.9em;
+  letter-spacing: 0.09em;
+  padding: 0.7em 1em;
+  border-color: #d7b36599;
+  background: #111616cd;
+  color: #ffe4a2;
+}
+.nugget {
+  width: 1.45em;
+  height: 1.35em;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 3px #67390c);
+}
+.scales {
+  width: 2.2em;
+  height: 1.68em;
+  color: var(--gold);
+}
+.loading span {
+  font: 2rem Rye;
+}
+.panel,
+.dialog,
+.loading {
+  background:
+    radial-gradient(ellipse at 80% -50%, #a8792b49, transparent 67%),
+    var(--iron);
+  border: 1px solid #fbe1a3;
+  outline: 1px solid #8f673c;
+  outline-offset: -6px;
+  box-shadow: 0 16px 92px #000c;
+  scrollbar-width: thin;
+  scrollbar-color: #9d713e #211e19;
+}
+.panel {
+  width: min(100%, 558px);
+  padding: clamp(21px, 3.15vw, 44px);
+}
+h2 {
+  filter: drop-shadow(0 2px 0 #562901);
+  padding-bottom: 0.06em;
+}
+.panel h3 {
+  color: #efca70;
+}
+.panel b {
+  color: #ffe297;
+}
+.panel button:not(.primary, .link),
+input,
+select {
+  background: #110f0cd9;
+  border-color: #97743e;
+}
+.panel .link {
+  color: #ffdb89;
+}
+.panel .row {
+  gap: 0.62em;
+}
+.panel p {
+  font-family: Georgia, serif;
+  line-height: 1.45;
+  font-size: 0.98em;
+  color: #f6e7ca;
+}
+.panel #notice {
+  font: 0.91em Oswald;
+  color: #ffda86;
+}
+.panel .kicker {
+  margin-bottom: 9px;
+}
+.panel .kicker:before {
+  display: none;
+}
+.balance {
+  font:
+    1.55rem Rye,
+    serif;
+  color: #ffdb77;
+  margin: 0.6em 0;
+  gap: 0.45em;
+}
+.balance small {
+  font-size: 0.52em;
+}
+.fortune {
+  color: var(--gold);
+  font-size: 1.05em;
+  margin: 0.75em 0;
+  border-block: 1px solid #edc3695e;
+  padding: 0.75em 0;
+}
+.fortune > div {
+  flex: 1;
+}
+.track {
+  height: 5px;
+  background: #090e10;
+  border: 1px solid #a77b365e;
+  margin: 6px 0;
+}
+.track i {
+  display: block;
+  height: 100%;
+  background: var(--brass);
+  transition: width 0.35s;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.93em;
+  text-align: right;
+  margin: 1.2em 0;
+}
+th {
+  color: #ffdf98;
+  font-weight: 400;
+  text-transform: uppercase;
+  font-size: 0.85em;
+}
+td,
+th {
+  padding: 0.37em 0.2em;
+  border-bottom: 1px solid #93774652;
+}
+td:nth-child(-n + 2),
+th:nth-child(-n + 2) {
+  text-align: left;
+}
+td:last-child {
+  color: #ffd568;
+}
+#stats,
+#objective,
+#hint strong {
+  background: linear-gradient(100deg, #0c151af2, #111415cb);
+  border: 1px solid #dbab59a8;
+  border-left: 3px solid #f9ce67;
+  color: #ffe6af;
+  box-shadow: 0 3px 9px #150d085e;
+}
+#stats {
+  bottom: 6%;
+  padding: 0.58em 0.81em;
+  min-width: 196px;
+}
+#stats .value {
+  font: 1.33em Rye;
+  gap: 0.35em;
+  color: #ffdf84;
+}
+.value .nugget {
+  width: 1.21em;
+}
+#stats .value small {
+  font-size: 0.52em;
+}
+.vitals {
+  font-size: 0.82em;
+  letter-spacing: 0.04em;
+  margin-top: 0.36em;
+  gap: 0.6em;
+}
+.vitals meter {
+  flex: 1;
+  min-width: 0;
+  width: 70px;
+}
+meter::-webkit-meter-optimum-value {
+  background: var(--brass);
+}
+#objective {
+  padding: 0.58em 0.95em;
+  font-size: 1.08em;
+}
+#objective b {
+  font-weight: 400;
+  letter-spacing: 0.03em;
+}
+#map {
+  border: 2px solid #ffd782;
+  outline: 1px dashed #ffd993ce;
+  outline-offset: 3px;
+  top: max(16%, 82px);
+  background: #0a1013cb;
+}
+#message {
+  font-size: 1.04rem;
+  text-align: center;
+  max-width: 55%;
+  top: 23%;
+  background: #131418ce;
+  letter-spacing: 0.03em;
+  padding: 0.46em 1.1em;
+  color: #ffe899;
+}
+#message:empty {
+  display: none;
+}
+#keys {
+  font-size: 0.72em;
+  color: #ffefc6;
+  bottom: 1.6%;
+}
+#heading {
+  color: #ffeaab;
+}
+#ammo {
+  color: #ffe49d;
+}
+#clock {
+  color: #ffeeb8;
+}
+#reticle {
+  box-shadow:
+    0 0 0 3px #3d2a10a8,
+    0 0 0 4px #f1c5639c;
+}
+#touch button {
+  border: 1px solid #ffdc81;
+  background: #131513e6;
+  color: #ffe181;
+}
+@media (max-width: 740px), (max-height: 590px) {
+  h1 {
+    font-size: min(20.9vw, 17vh);
+  }
+  .title .primary {
+    font-size: 0.99em;
+    padding: 0.8em 1.13em;
+  }
+  .crest {
+    font-size: 0.83em;
+  }
+  .treasury {
+    font-size: 0.84em;
+  }
+  .tag {
+    margin: 3vh 0;
+  }
+  .panel .row {
+    gap: 7px;
+  }
+  .panel button {
+    padding: 0.57em 0.84em;
+  }
+  .panel .link {
+    padding: 0.3em;
+  }
+  .balance {
+    font-size: 1.26rem;
+  }
+  .fortune {
+    padding: 0.42em 0;
+  }
+  #stats {
+    min-width: 141px;
+    font-size: 0.92em;
+    bottom: 4%;
+  }
+  #objective {
+    max-width: 54vw;
+    font-size: 0.9em;
+  }
+  #heading {
+    top: max(13%, 76px);
+  }
+  #message {
+    top: max(20%, 110px);
+    font-size: 0.95em;
+    max-width: 43vw;
+  }
+  #map {
+    width: 80px;
+    height: 80px;
+  }
+  #hint {
+    bottom: 26%;
+  }
+}
+@media (max-height: 465px) {
+  .title {
+    padding-top: 0;
+    padding-bottom: 11vh;
+  }
+  .crest {
+    font-size: 0.72em;
+    margin-bottom: 2vh;
+  }
+  .tag {
+    font-size: 0.98em;
+  }
+  #stats {
+    font-size: 0.8em;
+  }
+  #heading {
+    top: 3%;
+  }
+  #message {
+    top: 14%;
+  }
+  #hint {
+    bottom: 30%;
+  }
+}
+@media (max-width: 470px) {
+  .title {
+    background:
+      linear-gradient(0deg, #060f12ea, #13151465 60%, transparent),
+      linear-gradient(90deg, #0c110cad, transparent);
+  }
+  .title .actions {
+    gap: 10px;
+  }
+  button.treasury {
+    font-size: 0.8em;
+    padding: 0.68em 0.8em;
+  }
+  #heading {
+    top: 12%;
+  }
+  #message {
+    max-width: 64vw;
+    top: 24%;
+  }
+  #touch {
+    bottom: 18%;
+  }
+  #touch button {
+    padding: 0.46em;
+    min-width: 41px;
+  }
+}

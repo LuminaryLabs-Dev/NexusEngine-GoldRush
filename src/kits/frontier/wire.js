@@ -16,6 +16,14 @@ const fields = [
   "move",
   "done",
   "focus",
+  "fine",
+  "bonus",
+  "stolen",
+  "refined",
+  "latch",
+  "cart",
+  "zone",
+  "scan",
 ];
 const lists = ["players", "bots", "ore", "drops"];
 export function encode(state, previous) {
@@ -48,22 +56,34 @@ export function encode(state, previous) {
     });
     if (changes.length) delta[k] = changes;
   }
-  for (let k of ["ore", "drops"])
-    if (JSON.stringify(previous[k]) !== JSON.stringify(next[k]))
+  for (let k of ["ore", "drops", "falls"]) {
+    if (k === "ore") {
+      const updates = [];
+      next.ore.forEach((v, i) => {
+        if (
+          v.left !== previous.ore[i].left ||
+          v.hidden !== previous.ore[i].hidden
+        )
+          updates.push([i, v]);
+      });
+      if (updates.length) delta.strikes = updates;
+    } else if (JSON.stringify(previous[k]) !== JSON.stringify(next[k]))
       delta[k] = next[k];
+  }
   return { full, next, patch: JSON.stringify({ delta }) };
 }
 export function decode(previous, packet) {
   if (packet.state) return packet.state;
   const d = packet.delta;
   if (!previous || !d) return null;
-  for (const key of ["time", "remaining", "serial", "ore", "drops"])
+  for (const key of ["time", "remaining", "serial", "ore", "drops", "falls"])
     if (key in d) previous[key] = d[key];
   for (const k of ["players", "bots"])
     for (let row of d[k] || []) {
       for (let j = 1; j < row.length; j += 2)
         previous[k][row[0]][fields[row[j]]] = row[j + 1];
     }
+  for (const [i, v] of d.strikes || []) previous.ore[i] = v;
   previous.events = previous.events.concat(d.events).slice(-32);
   return previous;
 }

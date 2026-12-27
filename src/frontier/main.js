@@ -1,3 +1,5 @@
+import { nugget, scales, seal, fortune, book } from "./bullion.js";
+import { capacity, grade, payout, same } from "../kits/frontier/district.js";
 import "./theme.css";
 import source from "../kits/frontier/Frontier.nexus?raw";
 import modelSource from "../kits/frontier/Model.nexus?raw";
@@ -21,6 +23,8 @@ const audio = soundscape(),
   engine = createFrontier();
 const defaults = {
   bank: 0,
+  earned: 0,
+  history: [],
   runs: 0,
   escaped: 0,
   best: 0,
@@ -37,6 +41,10 @@ try {
     JSON.parse(localStorage.getItem("mercy-rush-v1") || "{}"),
   );
 } catch {}
+profile.earned = Math.max(profile.bank, profile.earned);
+let prospect = false,
+  lastZone = 0,
+  scanUntil = 0;
 function save() {
   try {
     localStorage.setItem("mercy-rush-v1", JSON.stringify(profile));
@@ -99,6 +107,9 @@ function reset() {
   net.close();
   id = "local";
   paid = false;
+  prospect = false;
+  lastZone = 0;
+  scanUntil = 0;
   lastEvent = 0;
   lastPhase = "lobby";
   paused = false;
@@ -122,13 +133,21 @@ const btn = (act, label, cls = "") =>
 function title() {
   reset();
   screen = "start";
-  app.innerHTML = `<main class="screen title"><div class="kicker">Mercy Crossing · 1879</div><h1>GOLD<br><span>RUSH</span></h1><p class="tag">Strike gold. Outrun the outlaws.<br>Make it back to the wagon alive.</p>
- ${btn("play-title", "Play  &nbsp; ›", "primary")}<div class="foot">${btn("help", "How to play", "link")}${btn("settings", "Settings", "link")}${btn("credits", "Credits", "link")}<span class="tiny">Western extraction &nbsp; ✦ &nbsp; Solo + online</span></div></main>`;
+  app.innerHTML = `<main class="screen title"><div class="crest">${seal}<div>Mercy Crossing <small>Gold territory &nbsp; · &nbsp; 1879</small></div></div>
+  <h1><span>GOLD</span><br><span>RUSH</span></h1>
+  <p class="tag">One more strike or a fortune secured?</p>
+  <div class="actions">${btn("play-title", "Stake a claim &nbsp; ›", "primary")}${btn("ledger", nugget + profile.bank + " &nbsp; Ledger", "treasury")}</div>
+  <div class="foot">${btn("help", "Field guide", "link")}${btn("settings", "Settings", "link")}${btn("credits", "Credits", "link")}<span class="tiny">Solo &nbsp; ✦ &nbsp; Online</span></div></main>`;
 }
 function info(section) {
   screen = section;
   const text = {
-    help: "<h2>Field guide</h2><p>Walk to the train and hold E to board. Follow the gold diamond to an ore vein. Hold E to mine. Each strike makes noise and adds weight.</p><p>Take your gold to a wagon and hold E to bank it before the four-minute lockdown. Downed riders drop their cargo. Chests restore health and ammunition.</p><p>WASD move · Shift sprint · drag or use arrows to look · click to capture the mouse · left click or Space fire · right click aim · R reload · Esc pause.</p><p>On touch screens, drag left to move and right to look. Hold Use to interact.</p>",
+    help: `<h2>Field guide</h2><p>Hold <b>E</b> by the train. At Mercy Crossing, follow the gold marker and hold E to strike. Each load slows you down and draws outlaws. Reach a wagon before lockdown to bank your haul.</p>
+    <p><b>Q</b> points to a mine. Inside, use it near side tunnels to reveal hidden seams. Hold E at a rail car to ride, at the furnace to refine and at the gate to leave. Rich veins can collapse. Run from the red marker.</p>
+    <p>Purity determines the value of your ore. The furnace adds an 18% weight bonus. Defeat a rival to steal their cargo. Only banked gold survives a run.</p>
+    <p>WASD move · Shift sprint · drag or arrows to look · click to capture · left click or Space fire · right click aim · R reload · Esc pause.</p>
+    <p>Touch the left side to move and drag right to look. Tap Pan to prospect. Hold Use to interact.</p>`,
+    ledger: book(profile),
     settings: `<h2>Settings</h2><label>Detail &nbsp; <select id="quality"><option value="auto">Balanced</option><option value="low">Performance</option><option value="high">High</option></select></label><label><input id="mute" type="checkbox" ${profile.mute ? "checked" : ""}> Mute music and effects</label><p>Performance lowers pixel density and disables dynamic shadows.</p>`,
     credits:
       "<h2>Credits</h2><p>Gold Rush · Luminary Labs<br>Mercy Crossing browser edition</p><p>Nexus Engine · Monarch 0.0.7 branch<br>Frontier model factories · Three.js<br>PeerJS multiplayer</p><p>Original instrumental score · OpenAI Sound<br>Rye and Oswald · SIL Open Font License</p>",
@@ -155,8 +174,8 @@ function lobby(note = "") {
   reset();
   screen = "lobby";
   status = note;
-  app.innerHTML = `<main class="screen"><section class="panel"><div class="kicker">Mercy Crossing</div><h2>Departure board</h2>
- <p><b>${profile.bank} gold</b> banked &nbsp; · &nbsp; ${profile.escaped} escapes &nbsp; · &nbsp; Best ${profile.best}</p>
+  app.innerHTML = `<main class="screen"><section class="panel"><div class="kicker">Westbound &nbsp; • &nbsp; No. 07</div><h2>Gold train</h2>
+ <div class="balance">${nugget}${profile.bank} gold <small>in the vault</small></div>${fortune(profile)}
  <div class="row"><input id="name" maxlength="15" aria-label="Rider name" size="11" value="${safe(profile.name)}"><select id="gear" aria-label="Equipment">${Object.entries(
    slots,
  )
@@ -201,9 +220,9 @@ function begin() {
   screen = state.phase;
   app.innerHTML = `<div class="hud"><div class="top"><div id="objective"></div><div class="row"><span id="clock"></span>${btn("pause", "Ⅱ")}</div></div>
  <div id="heading"></div><div id="reticle"></div><div id="hint"><strong id="action"></strong><div id="progress"></div></div>
- <div id="stats"></div><div id="ammo"></div><div id="keys">WASD move &nbsp; · &nbsp; Shift sprint &nbsp; · &nbsp; E interact &nbsp; · &nbsp; Left click fire &nbsp; · &nbsp; Right click aim &nbsp; · &nbsp; R reload</div>
+ <div id="stats"></div><div id="ammo"></div><div id="keys">WASD move &nbsp; · &nbsp; E use &nbsp; · &nbsp; Q prospect &nbsp; · &nbsp; Space fire &nbsp; · &nbsp; R reload</div>
  <div id="message"></div><div id="hurt"></div><canvas id="map" width="270" height="270"></canvas>
- <div id="touch"><button data-key="KeyE">Use</button><button data-key="Space">Fire</button><button data-key="KeyR">R</button></div></div>`;
+ <div id="touch"><button data-action="scan">Pan</button><button data-key="KeyE">Use</button><button data-key="Space">Fire</button><button data-key="KeyR">R</button></div></div>`;
   for (let b of app.querySelectorAll("[data-key]")) {
     b.onpointerdown = (e) => {
       b.setPointerCapture(e.pointerId);
@@ -243,6 +262,11 @@ function results() {
   if (!paid) {
     profile.runs++;
     profile.bank += p.cash;
+    profile.earned += p.cash;
+    profile.history = [
+      { cash: p.cash, refined: p.bonus, stolen: p.stolen, outcome: p.done },
+      ...profile.history,
+    ].slice(0, 12);
     profile.best = Math.max(profile.best, p.cash);
     if (p.cash) profile.escaped++;
     paid = true;
@@ -251,9 +275,10 @@ function results() {
   const leaders = [...state.players]
     .sort((a, b) => b.cash - a.cash)
     .slice(0, 5);
-  app.innerHTML = `<main class="screen"><section class="panel"><div class="kicker">Railway ledger</div><h2>${p.cash ? "Gold secured" : p.done === "Stranded" ? "Train departed" : "Claim lost"}</h2>
- <p>Banked this run &nbsp; <b>+${p.cash} gold</b><br>${p.kills} defeated &nbsp; · &nbsp; ${profile.bank} gold in the bank</p>
- <p>${p.cash ? "Spend your earnings on gear at the departure board." : "Lose your cargo on death or lockdown. Bank a smaller haul first."}</p>
+  app.innerHTML = `<main class="screen"><section class="panel"><div class="kicker">Assay receipt &nbsp; • &nbsp; Run ${profile.runs}</div><h2>${p.cash ? "Gold secured" : p.done === "Stranded" ? "Train departed" : "Claim lost"}</h2>
+ <div class="balance">${scales} +${p.cash} gold <small>deposited</small></div>
+ <p class="receipt">Gold value <b>${p.cash ? Math.floor(p.fine / 100) : 0}</b> &nbsp; · &nbsp; Refining bonus <b>${p.cash ? p.bonus : 0}</b><br>Stolen ore <b>${p.stolen} oz</b> &nbsp; · &nbsp; Outlaws & riders down <b>${p.kills}</b><br>Vault balance <b>${profile.bank} gold</b></p>
+ ${fortune(profile)}
  <hr><h3>Top riders</h3><p>${leaders.map((x) => safe(x.name) + " &nbsp; · &nbsp; " + Number(x.cash) + " gold").join("<br>")}</p>
  <div class="row">${btn("play-title", "Ride again", "primary")}${btn("home", "Main menu")}</div></section></main>`;
 }
@@ -263,7 +288,7 @@ app.addEventListener("click", (e) => {
   audio.start();
   if (a === "play-title") lobby();
   if (a === "home") title();
-  if (["settings", "credits", "help"].includes(a)) info(a);
+  if (["settings", "credits", "help", "ledger"].includes(a)) info(a);
   if (a === "buy") {
     const k = el("gear").value,
       price = slots[k][2];
@@ -286,10 +311,18 @@ app.addEventListener("click", (e) => {
     if (/^[A-Z0-9]{4,7}$/.test(code)) net.open(code, profile);
     else el("notice").textContent = "Enter the room code shown by the host.";
   }
+  if (a === "ledger") audio.play("cash");
+  if (a === "scan") prospectForGold();
   if (a === "pause" || a === "resume") pause();
 });
+function prospectForGold() {
+  if (screen !== "run" || paused) return;
+  scanUntil = performance.now() + 600;
+  prospect = me().zone ? true : !prospect;
+}
 window.onkeydown = (e) => {
   if (e.target.matches("input,select")) return;
+  if (e.code === "KeyQ" && !e.repeat) prospectForGold();
   if (e.code === "Escape" && !e.repeat) pause();
   if (e.code === "Space" && ["yard", "run"].includes(screen))
     e.preventDefault();
@@ -360,6 +393,7 @@ function controls(dt) {
         z: k("KeyW") - k("KeyS") + stick.z,
         yaw,
         use: k("KeyE"),
+        scan: performance.now() < scanUntil,
         sprint: k("ShiftLeft") || k("ShiftRight"),
         shoot: fire || k("Space"),
         reload: k("KeyR"),
@@ -384,10 +418,35 @@ function radar(p, target) {
     c.fill();
   }
   if (state.phase === "run") {
-    for (let b of valley.banks) dot(b, "#a4e9cb", 7);
-    for (let v of state.ore) if (v.left) dot(v, "#edb244", 4);
-    for (let b of state.bots) if (!b.done) dot(b, "#ff634c", 5);
-    for (let a of state.players) if (a !== p && !a.done) dot(a, "#d1dfff", 5);
+    if (p.zone) {
+      c.fillStyle = "#c28c4b57";
+      for (const cell of valley.shafts[p.zone - 1].cells)
+        c.fillRect(
+          (cell.i * 6 - p.x) * 3 - 9,
+          (cell.j * 6 - p.z) * 3 - 9,
+          18,
+          18,
+        );
+    } else for (let b of valley.banks) dot(b, "#fff2b0", 7);
+    for (const a of p.zone
+      ? valley.shafts[p.zone - 1].stations
+      : valley.stations)
+      dot(
+        a,
+        a.kind === "refine"
+          ? "#ff9256"
+          : a.kind === "leave"
+            ? "#fffce1"
+            : "#8cdde0",
+        5,
+      );
+    for (const f of state.falls) if (same(p, f)) dot(f, "#ff4923", 10);
+
+    for (let v of state.ore)
+      if (v.left && same(v, p) && !v.hidden) dot(v, "#edb244", 4);
+    for (let b of state.bots) if (!b.done && same(p, b)) dot(b, "#ff634c", 5);
+    for (let a of state.players)
+      if (a !== p && !a.done && same(p, a)) dot(a, "#d1dfff", 5);
   }
   if (target) dot(target, "#ffe478", 9, true);
   c.restore();
@@ -406,17 +465,25 @@ function hud(now, p, t) {
   let yard = state.phase === "yard",
     seconds = Math.ceil(state.remaining),
     d = t ? distance(p, t) : 0;
-  const full = p.gold >= (p.gear === "satchel" ? 180 : 100);
+  const full = p.gold >= capacity(p);
   const action = {
     board: "Board the train",
-    mine: "Mine gold",
-    cash: "Bank your gold",
-    loot: "Collect loot",
+    enter: "Enter " + (t?.name || "mine"),
+    leave: "Return to daylight",
+    cart: p.cart ? "Riding the ore rail" : "Ride the ore rail",
+    refine: "Refine gold  +" + Math.ceil((p.gold - p.refined) * 0.18),
+    mine: "Mine gold · " + (t?.grade || 0) + "%",
+    cash: "Bank " + payout(p) + " gold",
+    loot: "Take " + t?.gold + " gold",
     supply: "Restock",
   };
   el("objective").innerHTML =
     '<span class="tiny">' +
-    (yard ? "Departure yard" : closest(p, valley.banks).label) +
+    (yard
+      ? "Departure yard"
+      : p.zone
+        ? valley.shafts[p.zone - 1].name
+        : closest(p, valley.banks).label) +
     "</span><b>" +
     (p.ready && yard
       ? "Waiting for riders"
@@ -436,18 +503,25 @@ function hud(now, p, t) {
       Math.round(d) +
       " m"
     : "";
-  el("hint").hidden = !t || (p.ready && yard) || d > range[t?.kind];
-  el("action").textContent = "Hold E  ·  " + (action[t?.kind] || "");
+  el("hint").hidden = !t || !!p.cart || (p.ready && yard) || d > range[t?.kind];
+  el("action").textContent =
+    (matchMedia("(pointer:coarse)").matches ? "Hold Use · " : "Hold E · ") +
+    (action[t?.kind] || "");
   el("progress").style.width = p.progress * 100 + "%";
-  el("stats").innerHTML =
-    "♥ " +
-    p.hp +
-    " &nbsp; · &nbsp; " +
-    p.gold +
-    (full ? " · Full" : " gold") +
-    '<meter min="0" max="100" value="' +
-    p.hp +
-    '"></meter>';
+  const sig = [p.hp, p.fine, p.gold, p.bonus, yard].join(".");
+  if (el("stats").dataset.sig !== sig) {
+    el("stats").dataset.sig = sig;
+    el("stats").innerHTML =
+      (yard
+        ? "<small>Vault &nbsp; • &nbsp; " + profile.bank + " gold</small>"
+        : `<div class="value">${nugget}${payout(p)} <small>gold at risk</small></div>
+   <div class="track"><i style="width:${(100 * p.gold) / capacity(p)}%"></i></div><small>${p.gold}/${capacity(p)} oz &nbsp; • &nbsp; ${full ? "Bag full" : p.gold ? grade(p) + "% pure" : "Empty pan"}</small>`) +
+      '<div class="vitals">♥ ' +
+      p.hp +
+      ' <meter min="0" max="100" value="' +
+      p.hp +
+      '"></meter></div>';
+  }
   el("ammo").innerHTML = yard
     ? ""
     : (p.load ? "Reloading" : p.mag + " / " + p.reserve) +
@@ -485,6 +559,17 @@ function frame(now) {
   }
   net.sync(now, c);
   const p = me();
+  if (lastZone !== p.zone) {
+    lastZone = p.zone;
+    pitch = 0;
+    yaw = p.zone ? 0 : Math.PI;
+    prospect = false;
+    scanUntil = 0;
+    msg = p.zone
+      ? "Q to prospect · Gold glints in the walls"
+      : "Take the gold to a wagon";
+    until = now + 2100;
+  }
   if (lastPhase !== state.phase) {
     lastPhase = state.phase;
     keys = {};
@@ -528,7 +613,7 @@ function frame(now) {
     if (e.n > lastEvent) {
       lastEvent = e.n;
       const d = distance(p, e);
-      if (d < 65) {
+      if (same(p, e) && d < 65) {
         audio.play(
           e.type,
           ((e.x - p.x) * Math.cos(yaw) + (e.z - p.z) * Math.sin(yaw)) / 18,
@@ -537,11 +622,29 @@ function frame(now) {
         view.fx(e);
       }
       if (e.id === id) {
+        const notices = {
+          scan: e.amount
+            ? "Hidden vein uncovered"
+            : p.zone
+              ? "Prospecting · Follow the gold"
+              : prospect
+                ? "Mine entrances marked"
+                : "Wagon and surface claims",
+          refine: "Refined · +" + e.amount + " gold",
+          rob: "Taken · " + e.amount + " gold",
+          rail: "Ride to the next platform",
+          stop: "Disembarked",
+        };
+        if (notices[e.type]) {
+          msg = notices[e.type];
+          until = now + 1450;
+        }
+
         if (e.type === "hit") flash = now + 220;
         if (e.type === "mine" || e.type === "loot" || e.type === "hit") {
           msg =
             e.type === "mine"
-              ? "+" + e.amount + " gold · Watch for outlaws"
+              ? "+" + e.amount + " oz · " + grade(p) + "% pure"
               : e.type === "loot"
                 ? "Supplies collected"
                 : "Hit · −" + e.amount + " health";
@@ -553,7 +656,14 @@ function frame(now) {
     lastBeat = now;
     audio.play(screen === "ride" ? "rail" : "step");
   }
-  const target = prompt(state, p, valley);
+  const danger = state.falls.find(
+    (f) => !f.fallen && same(p, f) && distance(f, p) < 6,
+  );
+  if (danger) {
+    msg = "Cave-in · Move away! " + Math.ceil(danger.at - state.time);
+    until = now + 125;
+  }
+  const target = prompt(state, p, valley, prospect);
   if (!paused) hud(now, p, target);
   view.render(
     dt,
@@ -585,7 +695,9 @@ async function boot() {
         players: state.players,
         localPlayer: me(),
         time: state.time,
-        target: prompt(state, me(), valley),
+        target: prompt(state, me(), valley, prospect),
+        falls: state.falls,
+        earned: profile.earned,
         events: state.events,
         room: net.code,
         simulation: engine.clock.frame,

@@ -58,7 +58,14 @@ export function soundscape() {
       source.start(t + delay);
       source.stop(t + d + delay);
     };
-    if (type === "shot") {
+    if (type === "warning" || type === "collapse") {
+      tone(520, 46, type === "warning" ? 1.25 : 2.2, 0.55, 0, true);
+      for (let i = 0; i < 7; i++)
+        tone(1800 - i * 180, 106, 0.25, 0.29, i * 0.16, true);
+    } else if (type === "scan" || type === "refine" || type === "rob") {
+      tone(6700, 339, 0.33, 0.23, 0, true);
+      tone(3150, 2780, 0.42, 0.066, 0.09);
+    } else if (type === "shot") {
       tone(7000, 120, 0.64, 0.72, 0, true);
       tone(147, 39, 0.36, 0.38);
       tone(1800, 140, 0.53, 0.09, 0.18, true);

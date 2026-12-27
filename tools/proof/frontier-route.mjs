@@ -86,11 +86,56 @@ try {
   await page.keyboard.up("e");
   await phase("run");
   await snap("02-claim");
-  await hold("w", () => window.GoldRushHost.getState().localPlayer.z <= -8.8);
-  await hold("e", () => window.GoldRushHost.getState().localPlayer.gold > 0);
-  await snap("03-cargo");
-  await hold("s", () => window.GoldRushHost.getState().localPlayer.z >= 0.6);
-  await hold("d", () => window.GoldRushHost.getState().localPlayer.x > 1.67);
+  if (process.argv.includes("--mine")) {
+    const act = async (key, f) => {
+      await hold(key, f);
+      await page.waitForFunction(
+        () => !window.GoldRushHost.getState().localPlayer.latch,
+      );
+    };
+    await page.keyboard.press("q");
+    await hold("w", () => window.GoldRushHost.getState().localPlayer.z <= -18);
+    await snap("gate");
+    await act("e", () => window.GoldRushHost.getState().localPlayer.zone === 1);
+    await snap("tunnel");
+    await hold("w", () => window.GoldRushHost.getState().localPlayer.z <= -4.5);
+    await act("e", () => window.GoldRushHost.getState().localPlayer.cart < 0);
+    await page.waitForFunction(
+      () => !window.GoldRushHost.getState().localPlayer.cart,
+    );
+    await snap("rail");
+    await hold("w", () => window.GoldRushHost.getState().localPlayer.z <= -54);
+    await hold("e", () => window.GoldRushHost.getState().localPlayer.gold > 0);
+    await snap("gold");
+    await hold(
+      "s",
+      () => window.GoldRushHost.getState().localPlayer.z >= -47.5,
+    );
+    await page.waitForFunction(
+      () => window.GoldRushHost.getState().falls[0]?.fallen,
+    );
+    await snap("fall");
+    await act("e", () => window.GoldRushHost.getState().localPlayer.cart < 0);
+    await page.waitForFunction(
+      () => !window.GoldRushHost.getState().localPlayer.cart,
+    );
+    await hold(
+      "w",
+      () => window.GoldRushHost.getState().localPlayer.z <= -16.7,
+    );
+    await act("e", () => window.GoldRushHost.getState().localPlayer.bonus > 0);
+    await snap("assay");
+    await hold("s", () => window.GoldRushHost.getState().localPlayer.z >= 0.14);
+    await act("e", () => window.GoldRushHost.getState().localPlayer.zone === 0);
+    await hold("w", () => window.GoldRushHost.getState().localPlayer.z >= 0.7);
+    await hold("a", () => window.GoldRushHost.getState().localPlayer.x > 1.67);
+  } else {
+    await hold("w", () => window.GoldRushHost.getState().localPlayer.z <= -8.8);
+    await hold("e", () => window.GoldRushHost.getState().localPlayer.gold > 0);
+    await snap("03-cargo");
+    await hold("s", () => window.GoldRushHost.getState().localPlayer.z >= 0.6);
+    await hold("d", () => window.GoldRushHost.getState().localPlayer.x > 1.67);
+  }
   await hold("e", () => window.GoldRushHost.getState().screen === "results");
   await snap("04-results");
   const result = await state();

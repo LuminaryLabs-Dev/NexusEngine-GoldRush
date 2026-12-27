@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 const n = Number(process.argv[2] || 100),
   port = Number(process.env.PORT || 8091);
 assert(Number.isInteger(n) && n >= 2 && n <= 100);
+const heist = process.argv.includes("--heist");
 const clients = [],
   ids = new Set();
 let code,
@@ -54,6 +55,10 @@ function connect(i) {
           }),
         );
       }
+      if (heist && (s.phase === "run" || s.phase === "results")) {
+        pursue(s, c, i);
+        return;
+      }
       if (s.phase === "run") {
         if (!c.active) {
           c.active = true;
@@ -86,6 +91,68 @@ function connect(i) {
       }
     });
   });
+}
+// A scripted holdup uses ordinary movement, mining, aiming and hold-to-use inputs.
+// Each client independently decodes and witnesses the strike, death, theft and payout.
+function pursue(s, c, i) {
+  if (c.paid) return;
+  const victim = s.players.find((p) => p.id === clients[0].rider);
+  const robber = s.players.find((p) => p.id === clients[1].rider);
+  if (!victim || !robber) return;
+  c.seen ??= new Set();
+  for (const e of s.events) {
+    if (e.id === victim.id && ["mine", "down"].includes(e.type))
+      c.seen.add(e.type);
+    if (e.id === robber.id && ["shot", "rob", "cash"].includes(e.type))
+      c.seen.add(e.type);
+  }
+  if (robber.cash) {
+    assert.equal(victim.done, "Lost");
+    assert.equal(robber.done, "Extracted");
+    assert.equal(victim.gold, 0);
+    assert.equal(robber.stolen, robber.cash);
+    assert.equal(robber.kills, 1);
+    assert.equal(c.seen.size, 5);
+    assert.equal(s.players.length, n);
+    assert.equal(s.ore[0].left, 5 - robber.cash / 12);
+    assert(!s.drops.some((d) => d.owner === victim.id));
+    c.paid = robber.cash;
+    if (++finished === n) {
+      assert.equal(new Set(clients.map((x) => x.paid)).size, 1);
+      assert.equal(ids.size, n);
+      console.log(
+        JSON.stringify({
+          clients: n,
+          witnesses: finished,
+          banked: robber.cash,
+          frames,
+          bytes,
+          elapsedMs: Math.round(performance.now() - start),
+          status: "passed",
+        }),
+      );
+      phase = "complete";
+      clearTimeout(timeout);
+      for (const peer of clients) peer.close();
+    }
+    return;
+  }
+  if (i > 1) return;
+  const p = i === 0 ? victim : robber;
+  if (p.done) return;
+  const aim = (x, z, dist = 0.68) => ({
+    yaw: Math.atan2(x - p.x, p.z - z),
+    z: Math.hypot(x - p.x, z - p.z) > dist ? 1 : 0,
+    sprint: true,
+  });
+  let input;
+  if (!i) input = victim.gold ? {} : { ...aim(0, -10), use: true };
+  else if (p.stolen) input = { ...aim(2, 1.2, 1.25), use: true };
+  else if (victim.done) input = { ...aim(victim.x, victim.z, 1.22), use: true };
+  else if (victim.gold)
+    input = { ...aim(victim.x, victim.z, 100), aim: true, shoot: true };
+  else input = aim(0, -5);
+  c.send(JSON.stringify({ input }));
 }
 const timeout = setTimeout(() => {
   console.error({ phase, finished, frames });

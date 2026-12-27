@@ -1,3 +1,5 @@
+import { galleries, surfaceDetail } from "./galleries.js";
+import { same, inside } from "../kits/frontier/district.js";
 import { weathering } from "./weathering.js";
 import * as T from "three";
 import { landscape, heavens } from "./geometry.js";
@@ -59,10 +61,25 @@ export function frontierView(canvas, pack) {
     train.add(m);
   }
   const { stamp, wind } = weathering(scene, pack, train);
+  const glow = new T.SpriteMaterial({
+    map: stamp(1, 1).material.map,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    color: 0xffb044,
+    transparent: true,
+    opacity: 0.51,
+  });
+  const mine = galleries(pack, batch, glow),
+    details = surfaceDetail(scene, pack);
+  const live = new T.Group();
+  scene.add(live);
+  let currentZone = 0,
+    pages = 0,
+    detail = 1;
   const gold = new T.MeshBasicMaterial({ color: 0xffcf55, toneMapped: false });
   const beacon = new T.OctahedronGeometry(0.26);
   const marker = new T.Mesh(beacon, gold);
-  scene.add(marker);
+  live.add(marker);
   const ambientDust = new T.BufferGeometry();
   const specks = new Float32Array(700 * 3);
   for (let i = 0; i < specks.length; i++)
@@ -79,21 +96,33 @@ export function frontierView(canvas, pack) {
       depthWrite: false,
     }),
   );
-  scene.add(dust);
+  live.add(dust);
   const sparks = [],
     chip = new T.TetrahedronGeometry(0.06),
     blood = new T.MeshBasicMaterial({ color: 0xa12b12 }),
     smoke = new T.MeshBasicMaterial({ color: 0xc79964 });
   function fx(e) {
-    if (!["shot", "mine", "hit", "cash", "loot", "down"].includes(e.type))
+    if (
+      ![
+        "shot",
+        "rob",
+        "refine",
+        "collapse",
+        "mine",
+        "hit",
+        "cash",
+        "loot",
+        "down",
+      ].includes(e.type)
+    )
       return;
     for (let k = 0; k < 10; k++) {
       const m = new T.Mesh(
         chip,
         e.type === "hit" ? blood : e.type === "down" ? smoke : gold,
       );
-      scene.add(m);
-      m.position.set(e.x, ground(e.x, e.z) + 1.24, e.z);
+      live.add(m);
+      m.position.set(e.x, (e.zone ? 0 : ground(e.x, e.z)) + 1.24, e.z);
       sparks.push({
         m,
         v: new T.Vector3(
@@ -141,12 +170,13 @@ export function frontierView(canvas, pack) {
       gun.position.set(0.19, 1.15, 0.74);
       group.add(gun);
     }
-    scene.add(group);
+    live.add(group);
     actors.set(p.id, { group, body, legs, bag, tool });
     return actors.get(p.id);
   }
   function resize(quality) {
     if (software && quality === "auto") quality = "low";
+    detail = quality === "low" ? 0 : quality === "high" ? 2 : 1;
     renderer.setPixelRatio(
       Math.min(
         devicePixelRatio,
@@ -177,7 +207,16 @@ export function frontierView(canvas, pack) {
     scene.fog.density = 0.0064 + storm * 0.011;
     const ride = s.phase === "ride",
       inField = s.phase === "run" || s.phase === "results";
-    wind(elapsed);
+    const zone = menu ? 0 : me.zone;
+    const screen = zone ? mine.update(me, s, elapsed) : scene;
+    const height = zone ? () => 0 : ground;
+    if (currentZone !== zone) {
+      currentZone = zone;
+      screen.add(live);
+      for (const a of sparks) live.remove(a.m);
+      sparks.length = 0;
+    }
+    if (!zone) wind(elapsed);
     train.visible = !inField;
     train.position.set(-7, 0.18, ride ? s.time * s.time * 4 : 0);
     // Retire meshes when the roster changes. Replaying can reuse a rider ID
@@ -186,15 +225,16 @@ export function frontierView(canvas, pack) {
     const active = new Set(roster.map((p) => p.id));
     for (const [id, a] of actors) {
       if (s.phase === "lobby" || !active.has(id)) {
-        scene.remove(a.group);
+        live.remove(a.group);
         actors.delete(id);
       } else a.group.visible = false;
     }
     for (let [i, p] of roster.entries()) {
-      if (menu || ride || p.done || distance(me, p) > 85) continue;
+      if (menu || ride || !same(me, p) || p.done || distance(me, p) > 85)
+        continue;
       const a = actors.get(p.id) || actor(p, i >= s.players.length, i);
       a.group.visible = true;
-      a.group.position.set(p.x, ground(p.x, p.z), p.z);
+      a.group.position.set(p.x, height(p.x, p.z) + (p.cart ? 0.56 : 0), p.z);
       a.group.rotation.y = Math.PI - (p === me ? yaw : p.yaw);
       const step = Math.sin(elapsed * 13) * p.move;
       a.body.rotation.z = step * 0.045;
@@ -211,7 +251,8 @@ export function frontierView(canvas, pack) {
     for (let m of deposits.values()) m.visible = false;
     if (inField) {
       for (const [i, v] of [...s.ore, ...s.drops].entries()) {
-        if (v.left === 0 || distance(me, v) > 100) continue;
+        if (!same(me, v) || v.hidden || v.left === 0 || distance(me, v) > 100)
+          continue;
         const id =
           v.kind === "mine"
             ? "gold-" + (i % 10)
@@ -223,11 +264,11 @@ export function frontierView(canvas, pack) {
           let m = batch.object(id);
           m.add(stamp(2.3, 1.8));
           deposits.set(tag, m);
-          scene.add(m);
+          live.add(m);
         }
         let m = deposits.get(tag);
         m.visible = true;
-        m.position.set(v.x, ground(v.x, v.z), v.z);
+        m.position.set(v.x, height(v.x, v.z), v.z);
         if (v.kind === "loot")
           m.position.y += 0.22 + 0.08 * Math.sin(elapsed * 3);
       }
@@ -236,7 +277,7 @@ export function frontierView(canvas, pack) {
     if (marker.visible) {
       marker.position.set(
         target.x,
-        ground(target.x, target.z) +
+        height(target.x, target.z) +
           (target.kind === "cash" ? 3 : 2.12) +
           0.135 * Math.sin(elapsed * 3),
         target.z,
@@ -253,19 +294,22 @@ export function frontierView(canvas, pack) {
     } else {
       const sn = Math.sin(yaw),
         cs = Math.cos(yaw),
-        y = ground(me.x, me.z);
-      let back = aim ? 2.2 : 4.65,
+        y = height(me.x, me.z);
+      let back = aim ? 2.2 : zone ? 3.35 : 4.65,
         side = aim ? 0.66 : 0.79;
       // Pull the shoulder camera inside a blocked sightline.
       for (let b = 0.4; b <= back; b += 0.28) {
         let x = me.x - sn * b + cs * side,
           z = me.z + cs * b + sn * side;
         if (
-          valley.blocks.some(
-            (k) =>
-              Math.abs(x - k.x) < k.w + 0.15 && Math.abs(z - k.z) < k.d + 0.15,
-          ) ||
-          (!inField && x < -5.45)
+          zone
+            ? !inside(valley.shafts[zone - 1], x, z, 0.45)
+            : valley.blocks.some(
+                (k) =>
+                  Math.abs(x - k.x) < k.w + 0.15 &&
+                  Math.abs(z - k.z) < k.d + 0.15,
+              ) ||
+              (!inField && x < -5.45)
         ) {
           back = Math.max(0.3, b - 0.3);
           break;
@@ -275,7 +319,10 @@ export function frontierView(canvas, pack) {
         z = me.z + cs * back + sn * side;
       camera.position.set(
         x,
-        Math.max(ground(x, z) + 0.31, y + 1.49 + back * (0.27 + pitch)),
+        Math.min(
+          zone ? 3.6 : 1000,
+          Math.max(height(x, z) + 0.31, y + 1.49 + back * (0.27 + pitch)),
+        ),
         z,
       );
       camera.lookAt(me.x + sn * 10, y + 1.32 - pitch * 9, me.z - cs * 10);
@@ -297,12 +344,13 @@ export function frontierView(canvas, pack) {
       a.life -= dt;
       a.m.scale.setScalar(Math.max(0, a.life * 2.3));
       if (a.life <= 0) {
-        scene.remove(a.m);
+        live.remove(a.m);
         sparks.splice(i, 1);
       }
     }
-    batch.update(camera);
-    renderer.render(scene, camera);
+    if (!zone) batch.update(camera);
+    pages = details(camera.position, detail, !zone);
+    renderer.render(screen, camera);
   }
   return {
     render,
@@ -310,6 +358,9 @@ export function frontierView(canvas, pack) {
     fx,
     stats: () => ({
       frame,
+      pages,
+      zone: currentZone,
+      detail,
       calls: renderer.info.render.calls,
       triangles: renderer.info.render.triangles,
       geometries: renderer.info.memory.geometries,

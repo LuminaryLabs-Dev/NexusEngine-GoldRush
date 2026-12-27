@@ -220,3 +220,65 @@ console.log(
   valley.pages.length,
   "pages",
 );
+
+// Seed each entrance as a fixture, then use ordinary actions against the shared kit.
+import { payout } from "../../src/kits/frontier/district.js";
+for (const mine of valley.shafts) {
+  const m = game.reset(127 + mine.zone);
+  m.add("a");
+  m.add("b");
+  m.start();
+  const [a, b] = m.state.players;
+  advance(200, () => {
+    if (m.state.phase === "yard")
+      for (const p of [a, b])
+        m.input(p.id, { yaw: -Math.PI / 2, z: 1, use: true });
+  });
+  assert.equal(m.state.phase, "run");
+  const at = (p, v) => {
+    p.x = v.x;
+    p.z = v.z;
+  };
+  const use = (n, action = { use: true }) => {
+    advance(n, () => m.input("a", action));
+    advance(1, () => m.input("a", {}));
+  };
+  at(a, mine.gate);
+  use(14);
+  assert.equal(a.zone, mine.zone);
+  assert.equal(b.zone, 0);
+  m.state.bots.length = 0;
+  at(a, mine.stations[1]);
+  use(15);
+  assert(a.cart < 0);
+  use(160, {});
+  assert.equal(a.z, mine.stations[2].z);
+  const hidden = m.state.ore.find((v) => v.zone === a.zone && v.hidden);
+  at(a, hidden);
+  use(1, { scan: true });
+  assert(!hidden.hidden);
+  use(28);
+  assert.equal(a.gold, 55);
+  assert.equal(a.fine, 5445);
+  assert.equal(m.state.falls.length, 1);
+  use(110, {});
+  assert.equal(a.hp, 46);
+  assert.equal(b.hp, 100);
+  assert(m.state.falls[0].fallen);
+  at(a, mine.stations[3]);
+  use(52);
+  assert.equal(payout(a), 64);
+  use(52);
+  assert.equal(payout(a), 64);
+  at(a, mine.stations[0]);
+  use(14);
+  assert.equal(a.zone, 0);
+  const bank = valley.banks[0];
+  a.x = bank.x - 2.6;
+  a.z = bank.z;
+  use(42);
+  assert.equal(a.cash, 64);
+}
+console.log(
+  "All 12 entry, rail, discovery, collapse damage, assay, return and cashout fixtures passed",
+);
